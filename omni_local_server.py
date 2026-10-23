@@ -1834,17 +1834,20 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path not in ("/api/health",) and not parsed.path.startswith("/api/"):
             if self.serve_static(parsed.path):
                 return
+        # The engine's own page (the default http://127.0.0.1:8765/ launch) sends no Origin header on these
+        # same-origin GETs, so requiring one made every studio report "Local Engine not running" there.
+        # That page already carries the token (injected into index.html), so answering it discloses nothing new.
         if parsed.path == "/api/ai/status":
-            if not origin_allowed(self):
+            if not (origin_allowed(self) or same_origin_browser_request(self)):
                 self.send_json({"ok":False,"error":"Origin not allowed"},403); return
             s=local_ai_capabilities(); s["token"]=TOKEN; self.send_json({"ok":True, **s}); return
         if parsed.path in ("/", "/api/health"):
-            if not origin_allowed(self):
+            if not (origin_allowed(self) or same_origin_browser_request(self)):
                 self.send_json({"ok": False, "error": "Origin not allowed"}, 403)
                 return
             health = process_job({"op":"health"})
-            # Never disclose the engine token to requests without an allowed browser Origin.
-            if request_origin(self):
+            # Never disclose the engine token to requests without an allowed browser Origin (or the engine's own page).
+            if request_origin(self) or same_origin_browser_request(self):
                 health["token"] = TOKEN
             self.send_json(health)
             return
