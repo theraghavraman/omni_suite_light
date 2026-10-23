@@ -1977,14 +1977,17 @@
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
         const ab = await file.arrayBuffer();
-        audioBuffer = await ctx.decodeAudioData(ab.slice(0));
+        const decoded = await ctx.decodeAudioData(ab.slice(0));
         if (ctx.close) ctx.close();
+        if (currentAudioFile !== file) return; // another file was chosen while this one decoded
+        audioBuffer = decoded;
         const dur = audioBuffer.duration;
         audioFileMeta.textContent = `Duration: ${formatTime(dur)} • ${audioBuffer.sampleRate} Hz • Browser decoded`;
         audioStartSec.value = 0;
         audioEndSec.value = dur.toFixed(1);
         audioEndSec.max = dur.toFixed(1);
       } catch (decodeErr) {
+        if (currentAudioFile !== file) return;
         audioBuffer = null;
         audioFileMeta.textContent = 'Browser preview attempted • full processing may require Local Engine';
         audioPlayer.addEventListener('error', async function onAudioError() {
@@ -1996,8 +1999,10 @@
             audioPlayer.src = URL.createObjectURL(wav);
             audioPlayer.load();
             const ctx2 = new (window.AudioContext || window.webkitAudioContext)();
-            audioBuffer = await ctx2.decodeAudioData(await wav.arrayBuffer());
+            const decoded = await ctx2.decodeAudioData(await wav.arrayBuffer());
             if (ctx2.close) ctx2.close();
+            if (currentAudioFile !== file) return;
+            audioBuffer = decoded;
             const dur = audioBuffer.duration;
             audioFileMeta.textContent = `Duration: ${formatTime(dur)} • ${audioBuffer.sampleRate} Hz • Local Engine WAV preview`;
             audioStartSec.value = 0;
