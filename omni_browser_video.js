@@ -64,7 +64,7 @@ async function convertVideo(file,o,onProg){
     await output.start();await Promise.all([conv.execute(),(async()=>{if(asrc){await asrc.add(audioBuf);asrc.close();}})()]);await output.finalize();}
   else await conv.execute();
   const buf=output.target.buffer;if(!buf||!buf.byteLength)throw new Error('The conversion produced an empty file.');
-  return {blob:new Blob([buf],{type:MIME[kind]||'video/mp4'}),duration:(end-start)/speed,copied:!video.forceTranscode&&!video.bitrate&&!video.height&&!o.rotate&&!o.precise};
+  return {blob:new Blob([buf],{type:MIME[kind]||'video/mp4'}),duration:(end-start)/speed,height:video.height||0,copied:!video.forceTranscode&&!video.bitrate&&!video.height&&!o.rotate&&!o.precise};
 }
 async function extractAudio(file,o,onProg){
   const {M,input}=await openInput(file);const atrack=await input.getPrimaryAudioTrack();if(!atrack)throw new Error('This video has no audio track.');
@@ -133,8 +133,9 @@ $('videoSelAll')?.addEventListener('click',()=>{startEl.value=0;endEl.value=dura
 const kp=$('videoKeepPitch');const syncPitch=()=>{if(player){const k=kp?kp.checked:true;player.preservesPitch=k;player.mozPreservesPitch=k;player.webkitPreservesPitch=k;}};kp?.addEventListener('change',syncPitch);syncPitch();
 async function load(f){file=f;duration=0;const fmt=$('videoOutFormat');if(fmt){const e=ext(f.name);fmt.value=['webm','mov','mkv'].includes(e)?e:'mp4';}
   if(!hasWebCodecs())return;
-  try{const {input}=await openInput(f);duration=await input.computeDuration();const v=await input.getPrimaryVideoTrack(),a=await input.getPrimaryAudioTrack();
-    const vc=v?await v.getCodec():null,ac=a?await a.getCodec():null;
+  try{const {input}=await openInput(f);const d=await input.computeDuration();const v=await input.getPrimaryVideoTrack(),a=await input.getPrimaryAudioTrack();
+    const vc=v?await v.getCodec():null,ac=a?await a.getCodec():null;if(file!==f)return; // another file was chosen meanwhile
+    duration=d;
     setTimeout(()=>{startEl.value=0;endEl.value=duration.toFixed(2);endEl.max=duration.toFixed(2);const m=$('videoFileMeta');if(m)m.textContent='Duration '+fmtTime(duration)+(v?' • '+v.displayWidth+'×'+v.displayHeight:'')+' • '+[vc,ac].filter(Boolean).map(x=>x.toUpperCase()).join(' + ')+' • '+fmtSize(f.size);selInfo();},60);}
   catch(err){console.warn('Video engine could not read',f.name,err);}}
 input.addEventListener('change',()=>{const f=input.files?.[0];if(f)load(f);});
@@ -154,7 +155,7 @@ runBtn?.addEventListener('click',async e=>{
     else if(a==='extract_audio'){prog(0,'Extracting audio…');const f=$('videoAudioFormat')?.value||'m4a';const b=await extractAudio(file,{start,end,format:f},p=>prog(p,'Extracting audio…'));save(b,base(file.name)+'_audio.'+f);notify('Audio saved • '+f.toUpperCase()+' • '+fmtSize(b.size));}
     else{const speed=parseFloat(speedEl?.value)||1;const fmt=$('videoOutFormat')?.value||'mp4';prog(0,'Converting…');
       const r=await convertVideo(file,{start,end,format:fmt,speed,keepPitch:kp?kp.checked:true,height:res,rotate:+($('videoRotate')?.value||0),quality:$('videoQuality')?.value||'keep',mute:!!$('videoMute')?.checked,precise:!!$('videoPrecise')?.checked},p=>prog(p,'Converting… '));
-      const tag=[];if(start>0.01||end<duration-0.05)tag.push('cut');if(Math.abs(speed-1)>1e-3)tag.push(speed+'x');if(res)tag.push(res+'p');save(r.blob,base(file.name)+'_'+(tag.join('_')||'converted')+'.'+fmt);
+      const tag=[];if(start>0.01||end<duration-0.05)tag.push('cut');if(Math.abs(speed-1)>1e-3)tag.push(speed+'x');if(r.height)tag.push(r.height+'p');save(r.blob,base(file.name)+'_'+(tag.join('_')||'converted')+'.'+fmt);
       notify((r.copied?'Cut without re-encoding':'Converted')+' • '+fmtTime(r.duration)+' • '+fmtSize(r.blob.size)+' • '+((performance.now()-t0)/1000).toFixed(1)+' s');}
   }catch(err){console.error(err);alert('Video error: '+(err.message||err));}
   finally{hideProg();runBtn.disabled=false;runBtn.textContent=label;delete runBtn.dataset.busy;}
