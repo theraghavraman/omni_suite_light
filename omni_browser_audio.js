@@ -21,7 +21,19 @@ const mp4mux=async()=>{if(!window.Mp4Muxer)await loadScript(CDN+'mp4-muxer@5.1.3
 const webmmux=async()=>{if(!window.WebMMuxer)await loadScript(CDN+'webm-muxer@5.0.3/build/webm-muxer.js');return window.WebMMuxer;};
 
 /* ---------------- decoding ---------------- */
-async function decodeFile(file){const Ctx=window.AudioContext||window.webkitAudioContext;const ctx=new Ctx();try{return await ctx.decodeAudioData((await file.arrayBuffer()).slice(0));}finally{try{ctx.close();}catch(_){}}}
+// decodeAudioData resamples to the AudioContext's rate (the device's, usually 48 kHz), so a 44.1 kHz file was shown
+// as 48000 Hz and "Keep original" exported it at 48 kHz. Read the real rate from the header and decode at it.
+// M4A is left out: HE-AAC headers carry the half-rate core, and decoding at that rate would drop the treble.
+function nativeSampleRate(ab){const u=new Uint8Array(ab),dv=new DataView(ab),s=(o,n)=>String.fromCharCode(...u.subarray(o,o+n));
+  try{
+    if(s(0,4)==='RIFF'&&s(8,4)==='WAVE'){for(let o=12;o+16<=u.length;){const len=dv.getUint32(o+4,true);if(s(o,4)==='fmt ')return dv.getUint32(o+12,true);o+=8+len+(len&1);}}
+    if(s(0,4)==='fLaC')return (u[18]<<12)|(u[19]<<4)|(u[20]>>4);
+    if(s(0,4)==='OggS'){const head=s(0,Math.min(u.length,512)),i=head.indexOf('vorbis');if(i>0&&u[i-1]===1)return dv.getUint32(i+11,true);if(head.includes('OpusHead'))return 48000;return 0;}
+    const id3=s(0,3)==='ID3';if(!id3&&!(u[0]===0xFF&&(u[1]&0xE0)===0xE0))return 0;
+    let o=id3?10+((u[6]&127)<<21|(u[7]&127)<<14|(u[8]&127)<<7|(u[9]&127)):0;
+    for(const end=Math.min(u.length-4,o+65536);o<end;o++){if(u[o]!==0xFF||(u[o+1]&0xE0)!==0xE0)continue;const ver=(u[o+1]>>3)&3,layer=(u[o+1]>>1)&3,idx=(u[o+2]>>2)&3;if(ver!==1&&layer!==0&&idx!==3)return [44100,48000,32000][idx]/(ver===3?1:ver===2?2:4);}
+  }catch(_){}return 0;}
+async function decodeFile(file){const Ctx=window.AudioContext||window.webkitAudioContext;const ab=await file.arrayBuffer(),sr=nativeSampleRate(ab);let ctx;try{ctx=sr?new Ctx({sampleRate:sr}):new Ctx();}catch(_){ctx=new Ctx();}try{return await ctx.decodeAudioData(ab.slice(0));}finally{try{ctx.close();}catch(_){}}}
 const channelsOf=b=>{const a=[];for(let c=0;c<b.numberOfChannels;c++)a.push(b.getChannelData(c));return a;};
 
 /* ---------------- WSOLA time-stretch (tempo change, pitch kept) ---------------- */
