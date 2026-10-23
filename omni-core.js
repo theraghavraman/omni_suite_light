@@ -490,12 +490,13 @@
       decompressList.appendChild(row);
     }
 
-    async function extractNativeArchive(file, format) {
+    // Upload a file to the Local Engine, run one /api/process job on it and return the result as a Blob.
+    async function localEngineJob(file, job, purpose) {
       const base = 'http://127.0.0.1:8765';
       const health = await fetch(base + '/api/health', {cache:'no-store'});
-      if (!health.ok) throw new Error('Local Engine is not running. Start the current Omni Local Engine to extract ' + format.toUpperCase() + ' archives.');
+      if (!health.ok) throw new Error('Local Engine is not running. Start the current Omni Local Engine to ' + purpose + '.');
       const h = await health.json();
-      if (!h.token || Number(h.engine_api_version || 0) < 4) throw new Error('Current Omni Local Engine is required for ' + format.toUpperCase() + ' extraction.');
+      if (!h.token || Number(h.engine_api_version || 0) < 4) throw new Error('Current Omni Local Engine is required to ' + purpose + '.');
       const upload = await fetch(base + '/api/upload', {
         method:'POST',
         headers:{Origin:location.origin,'X-Omni-Token':h.token,'Content-Type':file.type||'application/octet-stream','X-Filename':encodeURIComponent(file.name)},
@@ -506,13 +507,17 @@
       const process = await fetch(base + '/api/process', {
         method:'POST',
         headers:{Origin:location.origin,'X-Omni-Token':h.token,'Content-Type':'application/json'},
-        body:JSON.stringify({op:'archive_extract',input:uj.file_id,format})
+        body:JSON.stringify({...job, input:uj.file_id})
       });
       const pj = await process.json();
-      if (!process.ok || !pj.ok) throw new Error(pj.error || 'Native archive extraction failed');
+      if (!process.ok || !pj.ok) throw new Error(pj.error || 'Local Engine could not ' + purpose + '.');
       const download = await fetch(base + '/api/download/' + encodeURIComponent(pj.file_id), {headers:{Origin:location.origin,'X-Omni-Token':h.token}});
-      if (!download.ok) throw new Error('Extracted archive download failed');
+      if (!download.ok) throw new Error('Local Engine result download failed');
       return await download.blob();
+    }
+
+    function extractNativeArchive(file, format) {
+      return localEngineJob(file, {op:'archive_extract', format}, 'extract ' + format.toUpperCase() + ' archives');
     }
 
     decompressBtn.addEventListener('click', async () => {
@@ -1985,9 +1990,7 @@
           audioPlayer.removeEventListener('error', onAudioError);
           try {
             audioFileMeta.textContent = 'Browser codec unavailable • creating WAV preview with Local Engine…';
-            const up = await upload(file);
-            const result = await process({op:'media', input:up.file_id, format:'wav'});
-            const blob = await download(result.file_id);
+            const blob = await localEngineJob(file, {op:'media', format:'wav'}, 'preview this audio format');
             const wav = new Blob([blob], {type:'audio/wav'});
             audioPlayer.src = URL.createObjectURL(wav);
             audioPlayer.load();
@@ -2141,9 +2144,7 @@
         videoPlayer.removeEventListener('error', handleVideoError);
         try {
           videoFileMeta.textContent = 'Browser codec unavailable • creating MP4 preview with Local Engine…';
-          const up = await upload(file);
-          const result = await process({op:'media', input:up.file_id, format:'mp4'});
-          const blob = await download(result.file_id);
+          const blob = await localEngineJob(file, {op:'media', format:'mp4'}, 'preview this video format');
           const mp4 = new Blob([blob], {type:'video/mp4'});
           videoPlayer.src = URL.createObjectURL(mp4);
           videoPlayer.load();
