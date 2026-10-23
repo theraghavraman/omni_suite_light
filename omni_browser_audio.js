@@ -162,17 +162,23 @@ const keepPitchEl=$('audioKeepPitch');const syncPitch=()=>{if(player){const k=ke
 const fmtEl=$('audioOutFormat');
 (async()=>{if(!fmtEl)return;const aac=await webCodecsSupported('mp4a.40.2',44100,2),opus=await webCodecsSupported('opus',48000,2);[...fmtEl.options].forEach(o=>{if((o.value==='m4a'&&!aac)||(o.value==='webm'&&!opus)){o.disabled=true;o.textContent+=' — not supported by this browser';}});})();
 
-async function load(f){file=f;abuf=null;peaks=null;draw();
-  try{abuf=await decodeFile(f);computePeaks();setTimeout(()=>{startEl.value=0;endEl.value=abuf.duration.toFixed(2);endEl.max=abuf.duration.toFixed(2);const m=$('audioFileMeta');if(m)m.textContent='Duration '+fmtTime(abuf.duration)+' • '+abuf.sampleRate+' Hz • '+(abuf.numberOfChannels===1?'mono':abuf.numberOfChannels===2?'stereo':abuf.numberOfChannels+' channels')+' • '+fmtSize(f.size);draw();},30);}
-  catch(err){abuf=null;console.warn('Browser could not decode',f.name,err);draw();}}
+// The pending decode: Process waits for it instead of reporting "cannot decode", and a decode that finishes after
+// another file was picked is dropped (it used to overwrite abuf, so the new file's name got the old file's audio).
+let decoding=null;
+async function load(f){file=f;abuf=null;peaks=null;draw();const job=decoding=decodeFile(f);
+  try{const buf=await job;if(file!==f)return;abuf=buf;computePeaks();startEl.value=0;endEl.value=buf.duration.toFixed(2);endEl.max=buf.duration.toFixed(2);setTimeout(()=>{if(abuf!==buf)return;startEl.value=0;endEl.value=buf.duration.toFixed(2);endEl.max=buf.duration.toFixed(2);const m=$('audioFileMeta');if(m)m.textContent='Duration '+fmtTime(buf.duration)+' • '+buf.sampleRate+' Hz • '+(buf.numberOfChannels===1?'mono':buf.numberOfChannels===2?'stereo':buf.numberOfChannels+' channels')+' • '+fmtSize(f.size);draw();},30);}
+  catch(err){if(file!==f)return;abuf=null;console.warn('Browser could not decode',f.name,err);draw();}
+  finally{if(decoding===job)decoding=null;}}
 input.addEventListener('change',()=>{const f=input.files?.[0];if(f)load(f);});
 $('audioDropzone')?.addEventListener('drop',e=>{const f=e.dataTransfer?.files?.[0];if(f)load(f);});
 $('audioResetBtn')?.addEventListener('click',()=>{file=null;abuf=null;peaks=null;draw();});
 
 runBtn?.addEventListener('click',async e=>{
   if(!file)return;
-  if(!abuf){e.stopImmediatePropagation();e.preventDefault();alert('This browser cannot decode “'+file.name+'”. Use the Local Audio Format Bridge below (needs the Omni Local Engine), or convert it to MP3/WAV first.');return;}
-  e.stopImmediatePropagation();e.preventDefault();if(runBtn.dataset.busy)return;runBtn.dataset.busy='1';runBtn.disabled=true;const label=runBtn.textContent;
+  e.stopImmediatePropagation();e.preventDefault();
+  if(decoding){try{await decoding;}catch(_){}}
+  if(!abuf){alert('This browser cannot decode “'+file.name+'”. Use the Local Audio Format Bridge below (needs the Omni Local Engine), or convert it to MP3/WAV first.');return;}
+  if(runBtn.dataset.busy)return;runBtn.dataset.busy='1';runBtn.disabled=true;const label=runBtn.textContent;
   try{const fmt=fmtEl?.value||'wav';const speed=parseFloat(speedEl?.value)||1;
     runBtn.textContent=Math.abs(speed-1)>1e-3&&keepPitchEl?.checked!==false?'Stretching tempo…':'Processing…';await tick();
     const out=await processAudio(abuf,{start:+startEl.value||0,end:+endEl.value||abuf.duration,speed,keepPitch:keepPitchEl?keepPitchEl.checked:true,channels:$('audioChannels')?.value,sampleRate:+($('audioSampleRate')?.value||0)||0,fadeIn:+($('audioFadeIn')?.value||0),fadeOut:+($('audioFadeOut')?.value||0),normalize:!!$('audioNormalize')?.checked});
