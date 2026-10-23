@@ -66,8 +66,12 @@ async function encode(c,fmt,{quality=0.92,dpi=0}={}){
   throw new Error(f.toUpperCase()+' output needs the Local Engine.');
 }
 // smallest quality that fits under maxBytes (JPEG/WebP/AVIF); shrinks dimensions as a last resort
-async function encodeUnder(c,fmt,maxBytes,opts){let lo=0.3,hi=0.95,best=null;for(let i=0;i<7;i++){const q=(lo+hi)/2;const b=await encode(c,fmt,{...opts,quality:q});if(b.size<=maxBytes){best=b;lo=q;}else hi=q;}
-  if(best)return {blob:best,scaled:false};let cur=c;for(let s=0;s<6&&!best;s++){const n=canvasOf(cur.width*0.85,cur.height*0.85);n.getContext('2d').drawImage(cur,0,0,n.width,n.height);cur=n;const b=await encode(cur,fmt,{...opts,quality:0.5});if(b.size<=maxBytes)best=b;}
+// Highest quality (>= 0.3) that fits at full size; only if none does, shrink in 15% steps and search quality again
+// at each size (a fixed 0.5 there used to shrink the image far more than needed). Steps rescale the original.
+async function encodeUnder(c,fmt,maxBytes,opts){
+  const fit=async cv=>{let lo=0.3,hi=0.95,best=null;for(let i=0;i<7;i++){const q=(lo+hi)/2;const b=await encode(cv,fmt,{...opts,quality:q});if(b.size<=maxBytes){best=b;lo=q;}else hi=q;}return best;};
+  let best=await fit(c);if(best)return {blob:best,scaled:false};let cur=c;
+  for(let s=1;s<=6&&!best;s++){const k=Math.pow(0.85,s);cur=canvasOf(c.width*k,c.height*k);cur.getContext('2d').drawImage(c,0,0,cur.width,cur.height);best=await fit(cur);}
   if(!best)throw new Error('Could not get under '+fmtSize(maxBytes)+' — choose a larger limit.');return {blob:best,scaled:true,canvas:cur};}
 window.OMNI_IMAGES={decode,encode,encodeUnder,setDpi};
 
