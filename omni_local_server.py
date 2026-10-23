@@ -1794,6 +1794,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Vary", "Origin")
         self.send_header("Content-Length", str(size))
         self.end_headers()
+        if self.command == "HEAD":
+            return True
         if data is not None:
             self.wfile.write(data)
         else:
@@ -1803,6 +1805,21 @@ class Handler(BaseHTTPRequestHandler):
                     if not chunk: break
                     self.wfile.write(chunk)
         return True
+
+    def do_HEAD(self):
+        # Static files only (Diagnostics checks the offline ./vendor bundle with HEAD); without this every
+        # HEAD was a 501 and a complete offline install was reported as missing all its assets.
+        # Shared error helpers write a JSON body, which a HEAD reply must not carry, so never reuse the connection.
+        self.close_connection = True
+        status = 403 if not host_allowed(self) else None
+        if status is None:
+            parsed = urllib.parse.urlparse(self.path)
+            if parsed.path.startswith("/api/") or not self.serve_static(parsed.path):
+                status = 404
+        if status:
+            self.send_response(status)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
 
     def do_GET(self):
         cleanup_old(); transfer_cleanup()
