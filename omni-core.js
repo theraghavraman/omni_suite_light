@@ -713,7 +713,8 @@
         try { await pdfLoadPromise; } finally { pdf2imgBtn.disabled = false; }
       }
       if (!currentPdfDoc) { alert('Choose a PDF first.'); return; }
-      const scale = parseFloat(pdf2imgDpi.value) || 2.0;
+      // The option is the DPI; PDF.js renders one PDF unit (1/72 in) per pixel at scale 1.
+      const scale = (parseFloat(pdf2imgDpi.value) || 200) / 72;
       const fmt = pdf2imgFormat.value;
       const pages = parsePageRange(pdf2imgPages.value, currentPdfDoc.numPages);
       if (!pages.length) { alert(rangeError(pdf2imgPages.value, currentPdfDoc.numPages)); return; }
@@ -809,7 +810,7 @@
         const originalText = pdf2imgFolderExport.textContent;
         try {
           const dir = await window.showDirectoryPicker({ mode: 'readwrite' });
-          const scale = parseFloat(pdf2imgDpi.value) || 2.0;
+          const scale = (parseFloat(pdf2imgDpi.value) || 200) / 72;
           const fmt = pdf2imgFormat.value;
           const pages = parsePageRange(pdf2imgPages.value, currentPdfDoc.numPages);
           if (!pages.length) throw new Error(rangeError(pdf2imgPages.value, currentPdfDoc.numPages));
