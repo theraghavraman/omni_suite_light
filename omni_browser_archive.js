@@ -74,6 +74,8 @@ cBtn?.addEventListener('click',async e=>{
   const nm=($('compressName')?.value||$('compressName')?.placeholder||'compressed_files').trim().replace(/[\\/:*?"<>|]+/g,'_')||'compressed_files';
   const t0=performance.now();
   try{let blob,name;
+    // 7-Zip rejects non-ASCII ZIP passwords with a bare E_INVALIDARG, which surfaced as "7-Zip exit code 99"
+    if(fmt==='zip'&&/[^\x20-\x7e]/.test(pass))throw new Error('ZIP passwords can only use English letters, digits, spaces and symbols. Remove characters such as “ö” or “₹”, or choose 7z, which accepts any password.');
     // unique archive paths
     const seen=new Set();const items=cFiles.map(f=>{let p=entryPath(f),k=2;while(seen.has(p)){p=entryPath(f).replace(/(\.[^./]+)?$/,'_'+(k++)+'$1');}seen.add(p);return {path:p,file:f};});
     if(fmt==='zip'&&!pass){if(!window.JSZip)throw new Error('ZIP engine is unavailable.');const z=new JSZip();items.forEach(it=>z.file(it.path,it.file,{date:new Date(it.file.lastModified||Date.now())}));
