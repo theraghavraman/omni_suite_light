@@ -3984,6 +3984,15 @@ async function runNosql(){
 }
 $('dataConvertReset')?.addEventListener('click',()=>{dataFile=null;const input=$('dataConvertInput');if(input)input.value='';const drop=$('dataConvertDrop');if(drop)drop.style.display='block';const card=input?.closest('.card');const controls=card?.querySelector('.controls-panel');if(controls)controls.style.display='none';$('dataConvertName').textContent='No file selected';$('dataConvertMeta').textContent='';});
 $('dataConvertRun')?.addEventListener('click',runData);$('dataProfileRun')?.addEventListener('click',runProfile);$('sqlTranslateRun')?.addEventListener('click',runSql);$('schemaRun')?.addEventListener('click',runSchema);$('nosqlRun')?.addEventListener('click',runNosql);
+// Extended unstructured/BLOB bridges: inside Data Studio's closure so they use its health/upload/process/download/save
+(function(){
+ const $x=id=>document.getElementById(id); let textFile=null,blobFile=null;
+ function picker(inputId,dropId,setter){const i=$x(inputId),d=$x(dropId);if(!i||!d)return;const p=f=>{if(f){setter(f);d.style.display='none'}};i.addEventListener('change',e=>p(e.target.files[0]));d.addEventListener('click',e=>{if(e.target!==i)i.click()});d.addEventListener('dragover',e=>{e.preventDefault();d.classList.add('dragover')});d.addEventListener('drop',e=>{e.preventDefault();d.classList.remove('dragover');p(e.dataTransfer.files[0])})}
+ picker('textBridgeInput','textBridgeDrop',f=>textFile=f);picker('blobBridgeInput','blobBridgeDrop',f=>blobFile=f);
+ async function runBridge(file,payload,suffix){if(!file)return alert('Choose a file first.');try{await health();const up=await upload(file);const j=await process(payload(up.file_id));save(await download(j.file_id),j.name)}catch(e){alert(e.message)}}
+ $x('textBridgeRun')?.addEventListener('click',()=>runBridge(textFile,id=>({op:'text_lines',input:id,target:$x('textBridgeTarget').value})));
+ $x('blobBridgeRun')?.addEventListener('click',()=>runBridge(blobFile,id=>({op:'blob_convert',input:id,source:$x('blobBridgeSource').value,target:$x('blobBridgeTarget').value})));
+})();
 })();
 </script>
 <script id="omni-native-format-bridges">
@@ -4702,15 +4711,6 @@ $('omniExportDiagnostics')?.addEventListener('click',()=>{
 render();
 })();
 
-// Extended unstructured/BLOB bridges
-(function(){
- const $x=id=>document.getElementById(id); let textFile=null,blobFile=null;
- function picker(inputId,dropId,setter){const i=$x(inputId),d=$x(dropId);if(!i||!d)return;const p=f=>{if(f){setter(f);d.style.display='none'}};i.addEventListener('change',e=>p(e.target.files[0]));d.addEventListener('click',e=>{if(e.target!==i)i.click()});d.addEventListener('dragover',e=>{e.preventDefault();d.classList.add('dragover')});d.addEventListener('drop',e=>{e.preventDefault();d.classList.remove('dragover');p(e.dataTransfer.files[0])})}
- picker('textBridgeInput','textBridgeDrop',f=>textFile=f);picker('blobBridgeInput','blobBridgeDrop',f=>blobFile=f);
- async function runBridge(file,payload,suffix){if(!file)return alert('Choose a file first.');try{await health();const up=await upload(file);const j=await process(payload(up.file_id));save(await download(j.file_id),j.name)}catch(e){alert(e.message)}}
- $x('textBridgeRun')?.addEventListener('click',()=>runBridge(textFile,id=>({op:'text_lines',input:id,target:$x('textBridgeTarget').value})));
- $x('blobBridgeRun')?.addEventListener('click',()=>runBridge(blobFile,id=>({op:'blob_convert',input:id,source:$x('blobBridgeSource').value,target:$x('blobBridgeTarget').value})));
-})();
 </script>
 <script id="omni-office-studio">
 (function(){
