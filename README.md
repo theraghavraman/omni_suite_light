@@ -8,9 +8,9 @@ Live: https://theraghavraman.github.io/omni_suite_light/
 
 ## Three ways to run it
 
-1. **In the browser.** Open the site, pick a tab and drop a file in. Images, OCR, basic PDF work, archives and common data formats all work like this.
-2. **With the local engine.** Clone the repo and run `Omni.command` (macOS/Linux) or `Omni.bat` (Windows). The first run installs the Python packages and native tools. Then it opens `http://127.0.0.1:8765/`, and the header says **Local Engine connected**.
-3. **Desktop app.** An Electron build that bundles the UI, the engine and the native tools. Installers are on the [releases page](https://github.com/theraghavraman/omni_suite_light/releases). Packaging notes are in [DESKTOP_PACKAGING.md](DESKTOP_PACKAGING.md).
+1. In the browser: open the site, pick a tab and drop a file in. Images, OCR, basic PDF work, archives and common data formats all work like this.
+2. With the local engine: clone the repo and run `Omni.command` (macOS/Linux) or `Omni.bat` (Windows). The first run installs the Python packages and native tools. Then it opens `http://127.0.0.1:8765/`, and the header says **Local Engine connected**.
+3. As a desktop app: an Electron build that bundles the UI, the engine and the native tools. Installers are on the [releases page](https://github.com/theraghavraman/omni_suite_light/releases). Packaging notes are in [DESKTOP_PACKAGING.md](DESKTOP_PACKAGING.md).
 
 ```bash
 git clone https://github.com/theraghavraman/omni_suite_light.git
@@ -35,11 +35,11 @@ In practice: try the browser first. If a tab says it needs native processing, or
 ## What's in it
 
 - Converters for video, audio, images, PDF, Office files, ebooks and archives.
-- **Data Studio**: CSV/Excel/Parquet/JSON/XML and more, plus profiling and SQL dialect translation (pandas, PyArrow, DuckDB).
-- **Database Studio**: read-only queries against SQLite, Postgres, MySQL, Oracle or ODBC.
-- **Batch Lab**: run one operation over many files and retry only the ones that failed.
-- **Cleaning & privacy**: dedupe and tidy up data. It also flags things that look like emails, phone numbers, PAN or Aadhaar numbers, or card numbers. It's a heuristic.
-- **Photo editor**, **Office find & replace**, **Diagram Forge** (canvas plus Mermaid), phone-to-computer file sharing, and a bridge to a local Apache Hop server ([ETL_STUDIO.md](ETL_STUDIO.md)).
+- Data Studio: CSV/Excel/Parquet/JSON/XML and more, plus profiling and SQL dialect translation (pandas, PyArrow, DuckDB).
+- Database Studio: read-only queries against SQLite, Postgres, MySQL, Oracle or ODBC.
+- Batch Lab: run one operation over many files and retry only the ones that failed.
+- Cleaning & privacy: dedupe and tidy up data. It also flags things that look like emails, phone numbers, PAN or Aadhaar numbers, or card numbers. It's a heuristic.
+- A photo editor, find & replace inside Office files, Diagram Forge (canvas plus Mermaid), phone-to-computer file sharing, and a bridge to a local Apache Hop server ([ETL_STUDIO.md](ETL_STUDIO.md)).
 
 ## Security note
 
@@ -59,9 +59,9 @@ More in [THREAT_MODEL.md](THREAT_MODEL.md).
 
 ## If something doesn't work
 
-- **"Local Engine disconnected"**: check that the engine window is still open and that nothing else is using port 8765.
-- **A native tool is missing**: run `python verify_local_environment.py`. It lists what's installed and what isn't.
-- **Works on Pages but local features don't**: the hosted site can't run programs on your PC. You need the engine running.
+- "Local Engine disconnected": check that the engine window is still open and that nothing else is using port 8765.
+- A native tool is missing: run `python verify_local_environment.py`. It lists what's installed and what isn't.
+- Works on Pages but local features don't: the hosted site can't run programs on your PC. You need the engine running.
 
 Setup details for each OS are in [LOCAL_ENGINE.md](LOCAL_ENGINE.md).
 
