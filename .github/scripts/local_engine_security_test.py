@@ -8,6 +8,7 @@ from pathlib import Path
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from urllib import error, request
 
@@ -16,7 +17,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def http_call(base: str, path: str, method: str = "GET", *, origin: str | None = None,
-              token: str | None = None, body: bytes | None = None):
+              token: str | None = None, body: bytes | None = None,
+              extra_headers: dict | None = None):
     headers = {}
     if origin is not None:
         headers["Origin"] = origin
@@ -24,6 +26,8 @@ def http_call(base: str, path: str, method: str = "GET", *, origin: str | None =
         headers["X-Omni-Token"] = token
     if body is not None:
         headers["Content-Type"] = "application/json"
+    if extra_headers:
+        headers.update(extra_headers)
     req = request.Request(base + path, data=body, headers=headers, method=method)
     try:
         with request.urlopen(req, timeout=15) as response:
@@ -43,13 +47,15 @@ def main() -> int:
         "OMNI_HOST": "127.0.0.1",
         "OMNI_PORT": str(port),
         "OMNI_TOKEN": token,
+        "OMNI_NO_BROWSER": "1",
         "OMNI_UI_ROOT": str(ROOT),
     })
+    server_log = tempfile.TemporaryFile(mode="w+t", encoding="utf-8")
     server = subprocess.Popen(
         [sys.executable, str(ROOT / "omni_local_server.py")],
         cwd=ROOT,
         env=env,
-        stdout=subprocess.PIPE,
+        stdout=server_log,
         stderr=subprocess.STDOUT,
         text=True,
     )
@@ -57,7 +63,9 @@ def main() -> int:
         ready = False
         for _ in range(60):
             if server.poll() is not None:
-                raise RuntimeError("Local Engine exited during startup: " + (server.stdout.read() or ""))
+                server_log.flush()
+                server_log.seek(0)
+                raise RuntimeError("Local Engine exited during startup: " + server_log.read())
             try:
                 status, _, _ = http_call(base, "/healthz")
                 if status == 200:
@@ -88,6 +96,12 @@ def main() -> int:
 
         status, _, _ = http_call(base, "/omni_local_server.py")
         assert status == 404, f"Python source was served with status {status}"
+        status, _, _ = http_call(base, "/electron/main.cjs")
+        assert status == 404, f"Electron main process source was served with status {status}"
+        status, _, _ = http_call(base, "/electron/preload.cjs")
+        assert status == 404, f"Electron preload source was served with status {status}"
+        status, _, _ = http_call(base, "/omni_desktop_readiness.js")
+        assert status == 200, f"Desktop readiness script should be served, got {status}"
         status, _, _ = http_call(base, "/%2e%2e/pyproject.toml")
         assert status in (403, 404), f"path traversal request returned {status}"
 
@@ -107,8 +121,49 @@ def main() -> int:
             base, "/api/process", "POST", token="invalid", body=b'{"op":"health"}'
         )
         assert status == 401, f"invalid local-engine token returned {status}"
+
+        # --- Forgeable same-origin headers must not bypass the token ---------
+        # Any local non-browser client can set Origin: http://127.0.0.1:<port>
+        # (or no Origin plus Sec-Fetch-Site: same-origin). Those headers used to
+        # grant full access; a privileged call that lacks the per-launch token
+        # must now be refused regardless.
+        forged = b'{"op":"health"}'
+        status, _, _ = http_call(base, "/api/process", "POST", origin=local_origin, body=forged)
+        assert status == 401, f"forged same-origin POST without token returned {status}"
+
+        status, _, _ = http_call(
+            base, "/api/process", "POST", body=forged,
+            extra_headers={"Sec-Fetch-Site": "same-origin"},
+        )
+        assert status == 401, f"forged Sec-Fetch-Site POST without token returned {status}"
+
+        for path in ("/api/upload", "/api/transfer/status", "/api/etl/hop/run"):
+            status, _, _ = http_call(base, path, "POST", origin=local_origin, body=b"{}")
+            assert status == 401, f"forged same-origin {path} without token returned {status}"
+
+        # The genuine UI path — local origin plus the per-launch token — still
+        # reaches the operation end to end.
+        status, raw, _ = http_call(
+            base, "/api/process", "POST", origin=local_origin, token=token, body=forged
+        )
+        assert status == 200, f"authorised same-origin POST returned {status}"
+        assert json.loads(raw).get("ok"), "authorised health op did not report ok"
+
+        # Remote origins stay refused with 403 even when a valid token is sent:
+        # the loopback-only trust boundary is not weakened.
+        status, _, _ = http_call(
+            base, "/api/process", "POST", origin="https://attacker.example",
+            token=token, body=forged,
+        )
+        assert status == 403, f"remote-origin POST with valid token returned {status}"
+
         print("Local Engine security integration checks passed.")
         return 0
+    except Exception:
+        server_log.flush()
+        server_log.seek(0)
+        print("Local Engine log:\n" + server_log.read()[-12000:], file=sys.stderr)
+        raise
     finally:
         server.terminate()
         try:
@@ -116,6 +171,7 @@ def main() -> int:
         except subprocess.TimeoutExpired:
             server.kill()
             server.wait(timeout=5)
+        server_log.close()
 
 
 if __name__ == "__main__":
