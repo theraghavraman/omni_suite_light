@@ -46,6 +46,14 @@
       const v = await embed('offline test', { pooling: 'mean', normalize: true });
       return v.dims[v.dims.length - 1] === 384;
     });
+    out.user_agent = navigator.userAgent;
+    if (!out.checks.embedding_model) {
+      out.model_files = {};
+      for (const f of ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'special_tokens_map.json', 'onnx/model_quantized.onnx']) {
+        try { const r = await fetch(url('./models/Xenova/all-MiniLM-L6-v2/' + f)); out.model_files[f] = r.status + ' ' + (r.headers.get('content-type') || ''); }
+        catch (e) { out.model_files[f] = 'error: ' + e.message; }
+      }
+    }
     out.passed = Object.values(out.checks).every(Boolean);
     return out;
   }
