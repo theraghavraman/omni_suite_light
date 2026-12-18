@@ -7,11 +7,9 @@ name: Build Offline Apps (Android + Mac)
 
 on:
   workflow_dispatch:
+  # Rebuild on every push, so the apps always match the latest web app.
   push:
     branches: [main, offline-apps]
-    paths:
-      - 'offline-app/**'
-      - '.github/workflows/offline-apps.yml'
 
 permissions:
   contents: read
