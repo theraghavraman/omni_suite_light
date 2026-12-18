@@ -96,7 +96,7 @@ function renderPreview(){
  const meta=$('udsMeta');if(meta)meta.innerHTML='<div class="uds-pill"><b>'+esc(state.kind.toUpperCase())+'</b><span>'+prettyBytes(state.meta.bytes||0)+'</span></div><div class="uds-pill"><b>'+state.records.length+'</b><span>normalized rows</span></div><div class="uds-pill"><b>'+state.meta.numeric.length+'</b><span>numeric fields</span></div>';
  const p=$('udsPreview');if(!p)return;
  if(state.audio){if(audioPreviewBuffer!==state.audio){if(audioPreviewUrl)URL.revokeObjectURL(audioPreviewUrl);audioPreviewUrl=URL.createObjectURL(new Blob([state.audio]));audioPreviewBuffer=state.audio;}p.innerHTML='<audio controls src="'+audioPreviewUrl+'"></audio>';return;}if(audioPreviewUrl){URL.revokeObjectURL(audioPreviewUrl);audioPreviewUrl=null;audioPreviewBuffer=null;}
- const rows=state.records.slice(0,8);if(!rows.length){p.innerHTML='<div class="uds-empty">Binary/scientific or unsupported-native data loaded. Use the conversion/export layer or Local Engine for native decoding.</div>';return;}
+ const rows=state.records.slice(0,8);if(!rows.length){p.innerHTML=['binary','scientific-binary','unknown'].includes(state.kind)?'<div class="uds-empty">Binary/scientific or unsupported-native data loaded. Use the conversion/export layer or Local Engine for native decoding.</div>':'<div class="uds-empty">No rows were found in this file.</div>';return;}
  const keys=[...new Set(rows.flatMap(r=>Object.keys(r)))].filter(k=>k!=='_index'&&k!=='_geo').slice(0,8);
  p.innerHTML='<div class="uds-table-wrap"><table><thead><tr>'+keys.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+keys.map(k=>'<td>'+esc(typeof r[k]==='object'?JSON.stringify(r[k]):r[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 }
