@@ -110,6 +110,17 @@ export * from './transformers.js';
 import { env } from './transformers.js';
 env.allowLocalModels = true;
 env.localModelPath = new URL('../../../models/', import.meta.url).href;
+// Files inside the app: skip byte-range probes (Android's app server does not answer
+// them) and report a missing optional file as "not found" rather than a network error.
+const MODELS = env.localModelPath;
+const plainFetch = env.fetch || globalThis.fetch.bind(globalThis);
+env.fetch = async (url, options = {}) => {
+  if (!String(url).startsWith(MODELS)) return plainFetch(url, options);
+  const headers = new Headers(options.headers || {});
+  headers.delete('Range');
+  try { return await plainFetch(url, { ...options, headers }); }
+  catch (err) { return new Response(null, { status: 404, statusText: 'Not Found' }); }
+};
 env.backends.onnx.wasm.wasmPaths = {
   mjs: new URL('./ort-wasm-simd-threaded.asyncify.mjs', import.meta.url).href,
   wasm: new URL('./ort-wasm-simd-threaded.asyncify.wasm', import.meta.url).href,
