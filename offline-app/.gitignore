@@ -1,0 +1,7 @@
+/node_modules/
+/www/
+/dist/
+/android/
+/.cache/
+/smoke-android/
+/mac-offline-test.txt

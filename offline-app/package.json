@@ -1,0 +1,65 @@
+{
+  "name": "omni-suite-offline-app",
+  "productName": "Omni Suite",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Omni Suite as installable apps for Android and Mac that work with no internet connection.",
+  "license": "MIT",
+  "author": "Raghav Raman",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "build:web": "node build-offline-web.mjs --target=web",
+    "build:android-web": "node build-offline-web.mjs --target=android",
+    "build:mac-web": "node build-offline-web.mjs --target=mac",
+    "android:prepare": "node build-offline-web.mjs --target=android && node scripts/prepare-android.mjs",
+    "mac:start": "electron .",
+    "mac:dist": "node build-offline-web.mjs --target=mac && electron-builder --mac dmg zip --arm64 --x64 --publish never",
+    "smoke": "node scripts/smoke-electron.mjs"
+  },
+  "devDependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/cli": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/share": "9.0.2",
+    "@jsquash/avif": "2.1.1",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "hyparquet": "1.31.3",
+    "hyparquet-writer": "0.16.11"
+  },
+  "build": {
+    "appId": "io.github.theraghavraman.omnisuite",
+    "productName": "Omni Suite",
+    "artifactName": "Omni-Suite-${version}-mac-${arch}.${ext}",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "www",
+        "to": "www"
+      }
+    ],
+    "asar": true,
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "build-resources/icon.png",
+      "identity": null,
+      "hardenedRuntime": false,
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "afterPack": "scripts/adhoc-sign.cjs",
+    "dmg": {
+      "title": "Omni Suite ${version}"
+    }
+  }
+}
