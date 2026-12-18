@@ -55,7 +55,7 @@ More in [THREAT_MODEL.md](THREAT_MODEL.md).
 
 ## Python package
 
-`pip install omni-converter-studio` gives you the `omni-engine` command (`doctor`, `serve`). The wheel has the engine but not the UI. Use `omni-engine serve --ui /path/to/omni_suite_light` to serve both.
+The engine is packaged as `omni-converter-studio`, but it isn't on PyPI yet. From a clone of this repo, `pip install .` gives you the `omni-engine` command (`doctor`, `serve`). The package has the engine but not the UI. Use `omni-engine serve --ui /path/to/omni_suite_light` to serve both.
 
 ## If something doesn't work
 
