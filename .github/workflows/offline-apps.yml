@@ -102,7 +102,7 @@ jobs:
           ram-size: 6144M
           heap-size: 1024M
           disk-size: 6144M
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
           working-directory: offline-app
           script: bash scripts/android-smoke.sh dist/smoke-test.apk smoke-android

@@ -28,6 +28,9 @@ sleep 2
 A exec-out screencap -p > "$OUT/android-offline-screen.png" || true
 kill $LOGPID 2>/dev/null || true
 grep -o 'omni-smoke\].*' "$OUT/logcat.txt" | cut -c1-3000 | tee "$OUT/smoke-result.txt"
-grep -iE 'Capacitor/Console|chromium|FATAL|ANR' "$OUT/logcat.txt" | grep -iE 'error|fail|fatal|anr' | head -40
-if [ -z "$result" ]; then echo "The self-test did not finish"; exit 1; fi
+if [ -z "$result" ]; then
+  echo "The self-test did not finish. Last app and system messages:"
+  grep -E 'Capacitor|chromium|AndroidRuntime|libc|lowmemorykiller|ActivityManager|DEBUG|WebView|omnisuite' "$OUT/logcat.txt" | tail -150 | cut -c1-400
+  exit 1
+fi
 grep -q 'omni-smoke\] PASSED' "$OUT/logcat.txt"
