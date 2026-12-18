@@ -89,6 +89,7 @@ function parseInput(name,text,buf){
  else {try{state.records=normalize(JSON.parse(text));state.kind='records';}catch{state.records=text.split(/\r?\n/).filter(Boolean).map((line,i)=>({_index:i,line}));state.kind='text';}}
  state.raw=text;state.sourceName=name;state.meta={bytes:buf?.byteLength||text.length,kind:state.kind,rows:state.records.length,numeric:numericFields(state.records)};
  renderPreview();updateControls();
+ setStatus(state.records.length?'Loaded '+name+' ('+state.records.length+' rows)':state.audio?'Loaded '+name+' (audio)':'Loaded '+name+', but no rows were found.',!!(state.records.length||state.audio));
 }
 async function loadFile(f){state.audioPeaks=null;const buf=await f.arrayBuffer();let text='';if(!['audio','binary','scientific-binary'].includes(guessKind(f.name,''))){text=new TextDecoder().decode(buf);}else if(['txt','csv','json','geojson','gpx','kml','ndjson','jsonl','tsv'].includes(ext(f.name))){text=new TextDecoder().decode(buf);}parseInput(f.name,text,buf);}
 function renderPreview(){

@@ -15,6 +15,9 @@ Release tags should use the matching `vMAJOR.MINOR.PATCH` format.
 - Image Tools: the results grid no longer throws an error when showing converted images.
 - Desktop sidebar: Diagram Forge, Office Tools and File Sharing now sit inside their groups, and the System heading shows on a visible item.
 - Mobile: the floating "Back to Studios" button no longer covers page content.
+- Universal Format Workbench: the file picker is visible again, and the format list, status and preview are styled.
+- Universal Data: the status line now confirms each loaded file and row count.
+- Asset version tags bumped so returning visitors load the fixed files.
 
 ## [1.0.0] - 2026-10-10
 
