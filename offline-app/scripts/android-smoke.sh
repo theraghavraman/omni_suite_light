@@ -5,23 +5,29 @@
 set -u
 APK="$1"; OUT="$2"; PKG=io.github.theraghavraman.omnisuite
 mkdir -p "$OUT"
-adb wait-for-device
-adb install -r "$APK"
-adb shell svc wifi disable || true
-adb shell svc data disable || true
-adb shell cmd connectivity airplane-mode enable || true
+A() { timeout 60 adb "$@"; }
+A wait-for-device
+A install -r "$APK"
+A shell svc wifi disable || true
+A shell svc data disable || true
 sleep 3
-adb shell ping -c 1 -W 2 8.8.8.8 >/dev/null 2>&1 && echo "warning: emulator still has network" || echo "network is off"
-adb logcat -c
-adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
+if A shell ping -c 1 -W 2 8.8.8.8 >/dev/null 2>&1; then echo "warning: emulator still has network"; else echo "network is off"; fi
+A logcat -c || true
+# Keep a running copy of the log, so it survives if the emulator stops responding.
+adb logcat -v time > "$OUT/logcat.txt" 2>&1 &
+LOGPID=$!
+A shell am start -W -n "$PKG/.MainActivity" || A shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 result=""
-for i in $(seq 1 90); do
+for i in $(seq 1 75); do
   sleep 4
-  if adb logcat -d | grep -q '\[omni-smoke\] \(PASSED\|FAILED\)'; then result=done; break; fi
+  if grep -q 'omni-smoke\] \(PASSED\|FAILED\)' "$OUT/logcat.txt"; then result=done; break; fi
+  if ! A get-state >/dev/null 2>&1; then echo "emulator stopped responding"; break; fi
+  if [ $((i % 10)) -eq 0 ]; then echo "waiting for self-test... ($((i*4))s)"; A shell pidof "$PKG" || echo "app is not running"; fi
 done
 sleep 2
-adb exec-out screencap -p > "$OUT/android-offline-screen.png" || true
-adb logcat -d > "$OUT/logcat.txt"
-grep -o '\[omni-smoke\].*' "$OUT/logcat.txt" | tee "$OUT/smoke-result.txt"
-if [ -z "$result" ]; then echo "The self-test did not finish in time"; exit 1; fi
-grep -q '\[omni-smoke\] PASSED' "$OUT/logcat.txt"
+A exec-out screencap -p > "$OUT/android-offline-screen.png" || true
+kill $LOGPID 2>/dev/null || true
+grep -o 'omni-smoke\].*' "$OUT/logcat.txt" | cut -c1-3000 | tee "$OUT/smoke-result.txt"
+grep -iE 'Capacitor/Console|chromium|FATAL|ANR' "$OUT/logcat.txt" | grep -iE 'error|fail|fatal|anr' | head -40
+if [ -z "$result" ]; then echo "The self-test did not finish"; exit 1; fi
+grep -q 'omni-smoke\] PASSED' "$OUT/logcat.txt"
