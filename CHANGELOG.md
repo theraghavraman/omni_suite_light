@@ -8,6 +8,9 @@ Release tags should use the matching `vMAJOR.MINOR.PATCH` format.
 
 ## [Unreleased]
 
+### Added
+- Offline apps for Android (APK) and Mac (DMG/ZIP) in `offline-app/`, built by the "Build Offline Apps" workflow. Every library, font, the AI runtime and the Private RAG embedding model are bundled, so the Studio works with no internet connection.
+
 ### Fixed
 - Universal Data: CSV fields with line breaks inside quotes now parse correctly, blank coordinates no longer plot at 0,0, `lat`/`latitude` and `lon`/`lng`/`longitude` columns are all recognised, and GeoJSON lines and shapes are kept on export.
 - Universal Data: exporting with no records or no coordinates now shows a clear message instead of an empty or broken file.

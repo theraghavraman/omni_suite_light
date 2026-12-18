@@ -1,0 +1,12 @@
+{
+  "appId": "io.github.theraghavraman.omnisuite",
+  "appName": "Omni Suite",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "native" }
+  }
+}
