@@ -17,6 +17,9 @@ Release tags should use the matching `vMAJOR.MINOR.PATCH` format.
 - Mobile: the floating "Back to Studios" button no longer covers page content.
 - Universal Format Workbench: the file picker is visible again, and the format list, status and preview are styled.
 - Universal Data: the status line now confirms each loaded file and row count.
+- Universal Format Workbench: GeoJSON files no longer fail to open; they show a map and one row per feature, and GeoJSON to CSV exports one row per feature.
+- Universal Format Workbench: table cells holding lists or objects show as JSON text instead of breaking the preview.
+- Universal Data: the Inspect table has spaced, readable columns, and a file with no rows says so instead of calling it binary data.
 - Asset version tags bumped so returning visitors load the fixed files.
 
 ## [1.0.0] - 2026-10-10
