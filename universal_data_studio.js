@@ -29,12 +29,13 @@ function guessKind(name,text){
  return 'unknown';
 }
 function parseCSV(text,sep=','){
- const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>x.trim());
- if(!lines.length)return [];
- const source=lines.join('\n');
+ const source=String(text||'').replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+ if(!source.trim())return [];
  const out=[];let row=[],cur='',q=false;
  for(let i=0;i<source.length;i++){const c=source[i];if(c==='"'){if(q&&source[i+1]==='"'){cur+='"';i++;}else q=!q;}else if(c===sep&&!q){row.push(cur);cur='';}else if(c==='\n'&&!q){row.push(cur);out.push(row);row=[];cur='';}else cur+=c;}
  if(cur||row.length){row.push(cur);out.push(row);}
+ for(let i=out.length-1;i>=0;i--)if(out[i].every(x=>!String(x).trim()))out.splice(i,1);
+ if(!out.length)return [];
  const head=out.shift().map(x=>x.trim());return out.map(r=>Object.fromEntries(head.map((h,i)=>[h,r[i]??''])));
 }
 function normalize(obj){
@@ -53,7 +54,18 @@ function normalize(obj){
  else if(obj&&obj.daily&&Array.isArray(obj.daily.time)){ const d=obj.daily,n=d.time.length; rows=Array.from({length:n},(_,i)=>Object.fromEntries(Object.entries(d).map(([k,v])=>[k,Array.isArray(v)?v[i]:v]))); }
  else if(obj&&obj.current&&typeof obj.current==='object') rows=[{...obj.current,_latitude:obj.latitude,_longitude:obj.longitude,_timezone:obj.timezone}];
  else if(obj&&typeof obj==='object') rows=[obj];
- return rows.map((r,i)=>{const o={...r,_index:i};const lat=Number(o.lat??o.latitude??o.y??o.LATITUDE??o.Latitude??o._latitude);const lon=Number(o.lon??o.lng??o.longitude??o.x??o.LONGITUDE??o.Longitude??o._longitude);if(Number.isFinite(lat)&&Number.isFinite(lon)){o.lat=lat;o.lon=lon;o._geo=true;}return o;});
+ const coord=v=>v==null||String(v).trim()===''?NaN:Number(v);
+ return rows.map((r,i)=>{const o={...r,_index:i};const lat=coord(o.lat??o.latitude??o.y??o.LATITUDE??o.Latitude??o._latitude);const lon=coord(o.lon??o.lng??o.longitude??o.x??o.LONGITUDE??o.Longitude??o._longitude);if(Number.isFinite(lat)&&Number.isFinite(lon)){o.lat=lat;o.lon=lon;o._geo=true;}return o;});
+}
+/* CSV/TSV rows keep their own columns; a lat/latitude + lon/lng/longitude pair also makes them mappable. */
+function tableRows(rows){
+ const coord=v=>v==null||String(v).trim()===''?NaN:Number(v);
+ const pick=(o,names)=>Object.keys(o).find(k=>names.includes(k.trim().toLowerCase()))||null;
+ return rows.map((r,i)=>{const o={...r,_index:i};const lk=pick(o,['lat','latitude']),gk=pick(o,['lon','lng','long','longitude']);
+  if(lk&&gk){const lat=coord(o[lk]),lon=coord(o[gk]);if(Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180){
+   Object.defineProperty(o,'lat',{value:lat,writable:true,configurable:true,enumerable:lk==='lat'});
+   Object.defineProperty(o,'lon',{value:lon,writable:true,configurable:true,enumerable:gk==='lon'});o._geo=true;}}
+  return o;});
 }
 function minMaxBy(items,getValue){let min=Infinity,max=-Infinity;for(const item of items){const n=Number(getValue(item));if(!Number.isFinite(n))continue;if(n<min)min=n;if(n>max)max=n;}return {min,max};}
 function numericFields(rows){if(!rows.length)return[];return [...new Set(rows.flatMap(r=>Object.entries(r).filter(([k,v])=>k[0]!=='_'&&v!==''&&Number.isFinite(Number(v))).map(([k])=>k)))].slice(0,40);}
@@ -67,7 +79,7 @@ function parseStructured(name,text){
 }
 function parseInput(name,text,buf){
  const k=guessKind(name,text);if(k!=='audio')state.audio=null;state.kind=k;
- if(k==='table')state.records=parseCSV(text,ext(name)==='tsv'?'\t':',');
+ if(k==='table')state.records=tableRows(parseCSV(text,ext(name)==='tsv'?'\t':','));
  else if(k==='records'){try{const j=ext(name)==='ndjson'||ext(name)==='jsonl'?text.split(/\r?\n/).filter(Boolean).map(x=>JSON.parse(x)):JSON.parse(text);state.records=normalize(j);}catch(e){state.records=[];throw new Error('JSON/NDJSON parse failed: '+e.message);}}
  else if(k==='geo'){if(ext(name)==='gpx')state.records=parseGPX(text);else if(ext(name)==='kml')state.records=parseKML(text);else state.records=normalize(JSON.parse(text));}
  else if(k==='structured'){state.records=parseStructured(name,text);}
@@ -84,7 +96,7 @@ function renderPreview(){
  const p=$('udsPreview');if(!p)return;
  if(state.audio){if(audioPreviewBuffer!==state.audio){if(audioPreviewUrl)URL.revokeObjectURL(audioPreviewUrl);audioPreviewUrl=URL.createObjectURL(new Blob([state.audio]));audioPreviewBuffer=state.audio;}p.innerHTML='<audio controls src="'+audioPreviewUrl+'"></audio>';return;}if(audioPreviewUrl){URL.revokeObjectURL(audioPreviewUrl);audioPreviewUrl=null;audioPreviewBuffer=null;}
  const rows=state.records.slice(0,8);if(!rows.length){p.innerHTML='<div class="uds-empty">Binary/scientific or unsupported-native data loaded. Use the conversion/export layer or Local Engine for native decoding.</div>';return;}
- const keys=[...new Set(rows.flatMap(r=>Object.keys(r)))].slice(0,8);
+ const keys=[...new Set(rows.flatMap(r=>Object.keys(r)))].filter(k=>k!=='_index'&&k!=='_geo').slice(0,8);
  p.innerHTML='<div class="uds-table-wrap"><table><thead><tr>'+keys.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+keys.map(k=>'<td>'+esc(typeof r[k]==='object'?JSON.stringify(r[k]):r[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 }
 function updateControls(){
@@ -95,7 +107,7 @@ function rowsForExport(){
  return state.records.map(r=>{const o={};for(const [k,v] of Object.entries(r)){if(k!=='_index'&&k!=='_geo')o[k]=v;}return o;});
 }
 function geoJSON(){
- const features=state.records.filter(r=>Number.isFinite(r.lat)&&Number.isFinite(r.lon)).map(r=>({type:'Feature',geometry:{type:'Point',coordinates:[r.lon,r.lat]},properties:Object.fromEntries(Object.entries(r).filter(([k])=>!['_index','_geo','lat','lon'].includes(k)))}));
+ const features=state.records.filter(r=>(Number.isFinite(r.lat)&&Number.isFinite(r.lon))||(r.geometry&&typeof r.geometry==='object'&&r.geometry.type)).map(r=>{const point=Number.isFinite(r.lat)&&Number.isFinite(r.lon);return {type:'Feature',geometry:point?{type:'Point',coordinates:[r.lon,r.lat]}:r.geometry,properties:Object.fromEntries(Object.entries(r).filter(([k])=>!['_index','_geo','lat','lon','geometry'].includes(k)))};});
  return {type:'FeatureCollection',features};
 }
 function csvOut(rows){
@@ -228,6 +240,8 @@ async function exportVideo(){
 }
 function stem(){return (state.sourceName||'omni-data').replace(/\.[^.]+$/,'').replace(/[\\/:*?"<>|]+/g,'_')||'omni-data';}
 async function exportAs(fmt){
+ if(['json','csv','txt','geojson','html'].includes(fmt)&&!state.records.length)throw new Error(state.sourceName?'No records were found in '+state.sourceName+', so there is nothing to export.':'Load a file or URL first.');
+ if(fmt==='geojson'&&!geoJSON().features.length)throw new Error('GeoJSON needs latitude/longitude columns or GeoJSON geometry.');
  if(fmt==='json'){downloadBlob(new Blob([JSON.stringify(rowsForExport(),null,2)],{type:'application/json'}),state.sourceName.replace(/\.[^.]+$/,'')+'.json');}
  else if(fmt==='csv'){downloadBlob(new Blob([csvOut(rowsForExport())],{type:'text/csv'}),state.sourceName.replace(/\.[^.]+$/,'')+'.csv');}
  else if(fmt==='geojson'){downloadBlob(new Blob([JSON.stringify(geoJSON(),null,2)],{type:'application/geo+json'}),state.sourceName.replace(/\.[^.]+$/,'')+'.geojson');}

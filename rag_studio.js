@@ -70,8 +70,9 @@ function css(){
 `;document.head.appendChild(s)
 }
 function initDB(){return new Promise((res,rej)=>{const r=indexedDB.open(DB,2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains(STORE)){const st=d.createObjectStore(STORE,{keyPath:"id"});st.createIndex("source","source")}if(!d.objectStoreNames.contains(META))d.createObjectStore(META,{keyPath:"key"})};r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>rej(r.error)})}
-function tx(mode){return db.transaction(STORE,mode).objectStore(STORE)}
-function metaTx(mode){return db.transaction(META,mode).objectStore(META)}
+function storeReady(){if(!db)throw new Error("Browser storage is blocked here (private window or site-data setting), so the knowledge base can't be saved.")}
+function tx(mode){storeReady();return db.transaction(STORE,mode).objectStore(STORE)}
+function metaTx(mode){storeReady();return db.transaction(META,mode).objectStore(META)}
 function metaGet(key){return new Promise((res,rej)=>{const r=metaTx("readonly").get(key);r.onsuccess=()=>res(r.result?.value||null);r.onerror=()=>rej(r.error)})}
 function metaSet(key,value){return new Promise((res,rej)=>{const r=metaTx("readwrite").put({key,value});r.onsuccess=res;r.onerror=()=>rej(r.error)})}
 function deleteSources(sources){const set=new Set(sources);if(!set.size)return Promise.resolve();return new Promise((res,rej)=>{const s=tx("readwrite"),t=s.transaction,q=s.openCursor();q.onsuccess=()=>{const c=q.result;if(!c)return;if(set.has(c.value.source))c.delete();c.continue()};t.oncomplete=()=>res();t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error("Index delete aborted"))})}
@@ -281,7 +282,7 @@ function bind(){
  css();initRuntimeStatus();$("ragFiles").onchange=e=>queueFiles([...e.target.files]);
  const d=$("ragDrop");d.onclick=()=>$("ragFiles").click();["dragover"].forEach(x=>d.addEventListener(x,e=>{e.preventDefault();d.classList.add("drag")}));d.addEventListener("dragleave",()=>d.classList.remove("drag"));d.addEventListener("drop",e=>{e.preventDefault();d.classList.remove("drag");queueFiles([...e.dataTransfer.files])});
  $("ragAsk").onclick=answer;$("ragQuery").addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter")answer()});
- $("ragRepo").onclick=refreshRepo;$("ragGithubSave")?.addEventListener("click",saveSelectedToGitHub);$("ragGithubForget")?.addEventListener("click",forgetGitHubToken);$("ragClear").onclick=async()=>{await clearDB();await metaSet(REPO_KEY,null).catch(()=>{});chunks=[];pendingFiles=[];renderPendingFiles();updatePendingStatus();updateStats();$("ragAnswer").textContent="Local knowledge index cleared."};
+ $("ragRepo").onclick=refreshRepo;$("ragGithubSave")?.addEventListener("click",saveSelectedToGitHub);$("ragGithubForget")?.addEventListener("click",forgetGitHubToken);$("ragClear").onclick=async()=>{try{await clearDB()}catch(e){$("ragAnswer").textContent="Could not clear the index: "+e.message;return}await metaSet(REPO_KEY,null).catch(()=>{});chunks=[];pendingFiles=[];renderPendingFiles();updatePendingStatus();updateStats();$("ragAnswer").textContent="Local knowledge index cleared."};
  $("ragEmbed").onclick=indexPendingFiles;
  $("ragQuery").addEventListener("input",()=>{$("ragStatus").textContent="Ready — semantic + vector hybrid retrieval."});
 }
