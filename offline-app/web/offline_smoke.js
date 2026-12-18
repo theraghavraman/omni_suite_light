@@ -40,12 +40,22 @@
       await avif.init(wasm);
       return typeof g.GIFEncoder === 'function' && !!window.UTIF && !!window.heic2any;
     });
+    const failedFetches = [];
+    const realFetch = window.fetch;
+    window.fetch = async (input, init) => {
+      try { return await realFetch(input, init); }
+      catch (e) { failedFetches.push(String(input && input.url || input) + ' (' + e.message + ')'); throw e; }
+    };
     await step('embedding_model', async () => {
       const t = await import(url('./vendor/npm/transformers/index.mjs'));
+      const envFetch = t.env.fetch;
+      t.env.fetch = async (u, o) => { try { return await envFetch(u, o); } catch (e) { failedFetches.push('env ' + String(u) + ' (' + e.message + ')'); throw e; } };
       const embed = await t.pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', { dtype: 'q8', device: 'wasm' });
       const v = await embed('offline test', { pooling: 'mean', normalize: true });
       return v.dims[v.dims.length - 1] === 384;
     });
+    window.fetch = realFetch;
+    if (failedFetches.length) out.failed_fetches = failedFetches.slice(0, 10);
     out.user_agent = navigator.userAgent;
     if (!out.checks.embedding_model) {
       out.model_files = {};
