@@ -758,7 +758,8 @@
         // Release the full-resolution canvas immediately; previews reuse the encoded blob.
         canvas.width = 1; canvas.height = 1;
         if (page.cleanup) page.cleanup();
-        pdf2imgCount.textContent = `Converted ${i + 1} / ${pages.length} pages`;
+        const pdf2imgCountEl = document.getElementById('pdf2imgCount');
+        if (pdf2imgCountEl) pdf2imgCountEl.textContent = `Converted ${i + 1} / ${pages.length} pages`;
       }
 
       pdf2imgResultsSection.style.display = 'block';
@@ -1665,7 +1666,7 @@
         const card = document.createElement('div');
         card.className = 'page-card';
         const pw=document.createElement('div'); pw.className='page-preview-wrapper';
-        const pic=document.createElement('img'); pic.src=item.dataUrl; pic.alt='EPUB page '+(i+1); pw.appendChild(pic);
+        const pic=document.createElement('img'); pic.src=item.dataUrl; pic.alt=item.filename; pw.appendChild(pic);
         const pm=document.createElement('div'); pm.className='page-meta';
         const pn=document.createElement('div'); pn.className='page-num'; pn.style.fontSize='0.8rem'; pn.textContent=item.filename;
         const save=document.createElement('a'); save.className='btn-download-single'; save.href=URL.createObjectURL(item.blob); save.download=item.filename; save.textContent='Save';

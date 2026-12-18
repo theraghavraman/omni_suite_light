@@ -6,6 +6,16 @@ This project follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PA
 The platform version is shown in the home screen and is aligned with `package.json`.
 Release tags should use the matching `vMAJOR.MINOR.PATCH` format.
 
+## [Unreleased]
+
+### Fixed
+- Universal Data: CSV fields with line breaks inside quotes now parse correctly, blank coordinates no longer plot at 0,0, `lat`/`latitude` and `lon`/`lng`/`longitude` columns are all recognised, and GeoJSON lines and shapes are kept on export.
+- Universal Data: exporting with no records or no coordinates now shows a clear message instead of an empty or broken file.
+- Private RAG: Clear index no longer crashes when browser storage is blocked; it explains why instead.
+- Image Tools: the results grid no longer throws an error when showing converted images.
+- Desktop sidebar: Diagram Forge, Office Tools and File Sharing now sit inside their groups, and the System heading shows on a visible item.
+- Mobile: the floating "Back to Studios" button no longer covers page content.
+
 ## [1.0.0] - 2026-10-10
 
 ### Added
