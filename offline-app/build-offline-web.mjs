@@ -109,7 +109,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 export * from './transformers.js';
 import { env } from './transformers.js';
 env.allowLocalModels = true;
-env.localModelPath = new URL('../../../models/', import.meta.url).href;
+// A path, not a full https:// URL: Transformers.js only looks for local files first when
+// the model path is not an http(s) address (Android serves the app from https://localhost).
+env.localModelPath = new URL('../../../models/', import.meta.url).pathname;
 // Files inside the app: skip byte-range probes (Android's app server does not answer
 // them) and report a missing optional file as "not found" rather than a network error.
 const MODELS = env.localModelPath;
