@@ -2,7 +2,7 @@ name: Build Offline Apps (Android + Mac)
 
 # Builds the offline Omni Suite apps from offline-app/:
 #   - Android: a debug-signed APK (Capacitor), tested offline on an emulator
-#   - Mac: Electron app as DMG and ZIP for Apple silicon and Intel, tested offline
+#   - Mac: Electron app as a DMG for Apple silicon and one for Intel, tested offline
 # Downloads are attached to each run as artifacts.
 
 on:
@@ -141,7 +141,7 @@ jobs:
       - name: Install build tools
         run: npm ci --no-audit --no-fund
 
-      - name: Build Mac app (DMG + ZIP, Apple silicon and Intel)
+      - name: Build Mac app (DMG, Apple silicon and Intel)
         run: npm run mac:dist
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -152,13 +152,22 @@ jobs:
           node scripts/smoke-electron.mjs "$APP" 2>&1 | tee mac-offline-test.txt
           exit ${PIPESTATUS[0]}
 
-      - name: Upload Mac app
+      # One download per Mac type, so nobody has to fetch both.
+      # The DMGs are already compressed, so the upload stores them as they are.
+      - name: Upload Mac app (Apple silicon)
         uses: actions/upload-artifact@v4
         with:
-          name: Omni-Suite-mac
-          path: |
-            offline-app/dist/*.dmg
-            offline-app/dist/*.zip
+          name: Omni-Suite-mac-apple-silicon
+          path: offline-app/dist/*-mac-arm64.dmg
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Upload Mac app (Intel)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Omni-Suite-mac-intel
+          path: offline-app/dist/*-mac-x64.dmg
+          compression-level: 0
           if-no-files-found: error
 
       - name: Upload Mac test results

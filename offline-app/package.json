@@ -13,7 +13,7 @@
     "build:mac-web": "node build-offline-web.mjs --target=mac",
     "android:prepare": "node build-offline-web.mjs --target=android && node scripts/prepare-android.mjs",
     "mac:start": "electron .",
-    "mac:dist": "node build-offline-web.mjs --target=mac && electron-builder --mac dmg zip --arm64 --x64 --publish never",
+    "mac:dist": "node build-offline-web.mjs --target=mac && electron-builder --mac dmg --arm64 --x64 --publish never",
     "smoke": "node scripts/smoke-electron.mjs"
   },
   "devDependencies": {
@@ -47,14 +47,18 @@
       }
     ],
     "asar": true,
+    "compression": "maximum",
+    "electronLanguages": [
+      "en",
+      "hi"
+    ],
     "mac": {
       "category": "public.app-category.productivity",
       "icon": "build-resources/icon.png",
       "identity": null,
       "hardenedRuntime": false,
       "target": [
-        "dmg",
-        "zip"
+        "dmg"
       ]
     },
     "afterPack": "scripts/adhoc-sign.cjs",
