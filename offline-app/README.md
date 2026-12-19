@@ -7,7 +7,7 @@ Private RAG embedding model are stored inside the app.
 | Platform | Built as | How it is made |
 | --- | --- | --- |
 | Android 8.0 and newer | `Omni-Suite-<version>-android.apk` | Capacitor (the Studio runs in the system WebView from files inside the APK) |
-| Mac (Apple silicon or Intel), macOS 12 Monterey and newer | `Omni-Suite-<version>-mac-arm64.dmg` / `-mac-x64.dmg` (and `.zip`) | Electron (the Studio is served from a private `app://` address inside the app) |
+| Mac (Apple silicon or Intel), macOS 12 Monterey and newer | `Omni-Suite-<version>-mac-arm64.dmg` / `-mac-x64.dmg` | Electron (the Studio is served from a private `app://` address inside the app) |
 
 ## Get the apps
 
@@ -15,7 +15,8 @@ Run the **Build Offline Apps (Android + Mac)** workflow (Actions tab, or push a 
 under `offline-app/`). Each run attaches:
 
 - `Omni-Suite-android-apk` – the Android APK
-- `Omni-Suite-mac` – DMG and ZIP for Apple silicon (`arm64`) and Intel (`x64`)
+- `Omni-Suite-mac-apple-silicon` – DMG for Apple silicon Macs (M1 and newer, `arm64`)
+- `Omni-Suite-mac-intel` – DMG for Intel Macs (`x64`)
 - `android-offline-test` / `mac-offline-test` – results of the offline self-test
 
 ## Install
@@ -63,7 +64,7 @@ installer from the main project for those features.
 ```bash
 python3 prepare_offline.py          # once, in the repository root
 cd offline-app && npm ci
-npm run mac:dist                    # Mac: DMG + ZIP in offline-app/dist
+npm run mac:dist                    # Mac: DMGs in offline-app/dist
 npm run android:prepare             # Android: then build in offline-app/android
 (cd android && ./gradlew assembleDebug)
 ```
