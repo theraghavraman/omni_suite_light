@@ -138,7 +138,7 @@ List<String> audioArgs(AudioJob j) {
 
 int _vorbisQuality(int kbps) => kbps <= 96 ? 2 : (kbps <= 128 ? 4 : (kbps <= 192 ? 6 : 8));
 
-/// Bitrate for the hardware encoders, from the picture size and quality.
+/// Bitrate for the video chip's H.264 encoder, from the picture size and quality.
 int videoBitrate(int width, int height, double fps, int quality) {
   const bitsPerPixel = [0.045, 0.075, 0.11];
   final bps = width * height * fps.clamp(15, 60) * bitsPerPixel[quality.clamp(0, 2)];
@@ -172,27 +172,26 @@ List<String> videoArgs(VideoJob j) {
     if (j.height != null) 'scale=-2:${j.height}' else 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
     'format=yuv420p',
   ];
-  final w = j.sourceWidth ?? 1280, h = j.sourceHeight ?? 720;
-  final (ow, oh) = scaledSize(w, h, j.height);
-  final fps = (j.fps ?? 30) * speed;
-  final bitrate = videoBitrate(ow, oh, fps, j.quality);
   final List<String> encoder;
   if (j.softwareFallback) {
     encoder = ['-c:v', 'mpeg4', '-q:v', '${[6, 4, 2][j.quality.clamp(0, 2)]}'];
-  } else if (j.platform == MediaPlatform.macos) {
-    // On the Mac, FFmpeg only unpacks files macOS cannot open into a near-lossless MOV;
-    // AVFoundation then encodes H.264 on the Mac's media engine (see core/video_encode.dart).
-    encoder = ['-c:v', 'mpeg4', '-q:v', '2'];
   } else {
-    // MediaCodec: the phone's hardware video encoder.
-    encoder = ['-c:v', 'h264_mediacodec', '-b:v', '$bitrate', '-g', '${(fps * 2).round()}'];
+    // A near-lossless hand-off for files the system's own video engine cannot open.
+    // AVFoundation (Mac) or Media3 (Android) then encodes H.264 on the video chip;
+    // see core/video_encode.dart.
+    encoder = ['-c:v', 'mpeg4', '-q:v', '2'];
   }
-  final macMezzanine = j.platform == MediaPlatform.macos && !j.softwareFallback;
+  final handOff = !j.softwareFallback;
   final audio = j.mute
       ? ['-an']
       : [
           if ((speed - 1).abs() > 1e-6) ...['-af', atempoChain(speed).join(',')],
-          if (macMezzanine) ...['-c:a', 'pcm_s16le'] else ...['-c:a', 'aac', '-b:a', j.quality == 0 ? '96k' : '160k'],
+          if (handOff && j.platform == MediaPlatform.macos)
+            ...['-c:a', 'pcm_s16le']
+          else if (handOff)
+            ...['-c:a', 'aac', '-b:a', '256k']
+          else
+            ...['-c:a', 'aac', '-b:a', j.quality == 0 ? '96k' : '160k'],
         ];
   return [
     '-hide_banner', '-y',

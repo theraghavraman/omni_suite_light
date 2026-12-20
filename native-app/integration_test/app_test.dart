@@ -244,44 +244,23 @@ void main() {
     final job = VideoJob(input: src, output: mp4, format: VideoFormat.mp4, platform: currentMediaPlatform, height: 240, sourceWidth: 640, sourceHeight: 360, fps: 30, end: 2);
     late VideoEncodeResult encoded;
     await timed('video_mkv_to_h264_ms', () async => encoded = await encodeVideo(job, duration: 2));
-    if (!encoded.hardware && hardwareLog.isNotEmpty) {
-      // Show why the video chip was not used.
-      for (final line in hardwareLog.split('\n').where((l) => l.trim().isNotEmpty).toList().reversed.take(40).toList().reversed) {
+    if (encoded.encoder.startsWith('MPEG-4') && hardwareLog.isNotEmpty) {
+      // Show why the system video engine was not used.
+      for (final line in hardwareLog.split('\n').where((l) => l.trim().isNotEmpty).take(30)) {
         // ignore: avoid_print
-        print('[hw-encoder] $line');
+        print('[native-video] $line');
       }
-    }
-    if (Platform.isAndroid) {
-      // Which settings make the phone's encoder give frames? Recorded for tuning; not a pass/fail check.
-      final variants = <String, List<String> Function(List<String>)>{
-        'nv12': (a) => [for (final x in a) x.replaceAll('format=yuv420p', 'format=nv12')],
-        'nv12_java': (a) => _beforeOutput([for (final x in a) x.replaceAll('format=yuv420p', 'format=nv12')], ['-ndk_codec', '0']),
-        'yuv420p_java': (a) => _beforeOutput(a, ['-ndk_codec', '0']),
-        'nv12_async': (a) => _beforeOutput([for (final x in a) x.replaceAll('format=yuv420p', 'format=nv12')], ['-ndk_async', '1']),
-      };
-      final tried = <String>[];
-      for (final v in variants.entries) {
-        final path = p.join(dir.path, 'try_${v.key}.mp4');
-        final args = v.value(videoArgs(VideoJob(input: src, output: path, format: VideoFormat.mp4, platform: MediaPlatform.android, height: 240, sourceWidth: 640, sourceHeight: 360, fps: 30, end: 2)));
-        try {
-          await runFfmpeg(args, duration: 2);
-          final frames = RegExp(r'frame=\s*(\d+)').allMatches(lastFfmpegLog).map((m) => m.group(1)).lastOrNull;
-          tried.add('${v.key}=$frames');
-        } on MediaException catch (e) {
-          tried.add('${v.key}=error(${e.reason})');
-        }
-      }
-      results['mediacodec_variants'] = tried.join(' ');
     }
     final out = await probeMedia(mp4);
     expect(out.height, 240);
     expect(out.hasAudio, isTrue);
     expect(out.duration!, closeTo(2, 0.3));
-    var summary = 'mkv->mp4: ${encoded.encoder}, codec ${out.videoCodec}';
-    if (Platform.isMacOS) {
-      // A file macOS opens itself goes straight to AVFoundation: cut, speed and resize in one pass.
+    var summary = 'mkv->mp4: ${encoded.encoder}${lastNativeEncoder.isEmpty ? '' : ' [$lastNativeEncoder]'}, codec ${out.videoCodec}';
+    expect(out.videoCodec, 'h264');
+    {
+      // A file the system engine opens itself goes straight to it: cut, speed and resize in one pass.
       final mov = p.join(dir.path, 'clip_fast.mov');
-      final fast = VideoJob(input: mp4, output: mov, format: VideoFormat.mov, platform: MediaPlatform.macos, height: 120, sourceWidth: 426, sourceHeight: 240, fps: 30, start: 0.5, speed: 2);
+      final fast = VideoJob(input: mp4, output: mov, format: VideoFormat.mov, platform: currentMediaPlatform, height: 120, sourceWidth: 426, sourceHeight: 240, fps: 30, start: 0.5, speed: 2);
       late VideoEncodeResult direct;
       await timed('video_mp4_to_mov_direct_ms', () async => direct = await encodeVideo(fast, duration: 0.75));
       final movInfo = await probeMedia(mov);
@@ -289,7 +268,7 @@ void main() {
       expect(movInfo.videoCodec, 'h264');
       expect(movInfo.duration!, closeTo(0.75, 0.25));
       final mkv = p.join(dir.path, 'clip_out.mkv');
-      await encodeVideo(VideoJob(input: mp4, output: mkv, format: VideoFormat.mkv, platform: MediaPlatform.macos, sourceWidth: 426, sourceHeight: 240, fps: 30), duration: 2);
+      await encodeVideo(VideoJob(input: mp4, output: mkv, format: VideoFormat.mkv, platform: currentMediaPlatform, sourceWidth: 426, sourceHeight: 240, fps: 30), duration: 2);
       expect((await probeMedia(mkv)).videoCodec, 'h264');
       summary += '; mp4->mov direct: ${direct.encoder}, codec ${movInfo.videoCodec}; mkv output ok';
     }
@@ -305,5 +284,3 @@ void main() {
     print('[omni-native-test] ${jsonEncode({'platform': Platform.operatingSystem, 'os': Platform.operatingSystemVersion, 'results': results, 'timings_ms': timings})}');
   });
 }
-
-List<String> _beforeOutput(List<String> args, List<String> extra) => [...args.sublist(0, args.length - 1), ...extra, args.last];

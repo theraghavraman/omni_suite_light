@@ -58,4 +58,8 @@ flutter {
 dependencies {
     // Hindi / Marathi / Nepali text recognition model, bundled so OCR works offline.
     implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
+    // Video encoding on the phone's MediaCodec video chip, with cutting, speed and resizing.
+    implementation("androidx.media3:media3-transformer:1.8.0")
+    implementation("androidx.media3:media3-effect:1.8.0")
+    implementation("androidx.media3:media3-common:1.8.0")
 }

@@ -17,9 +17,9 @@ void main() {
     expect(atempoChain(2), ['atempo=2']);
   });
 
-  test('video args: MediaCodec on Android, a near-lossless hand-off on the Mac', () {
+  test('video args: a near-lossless hand-off to the system video engine', () {
     final android = videoArgs(VideoJob(input: 'i.mov', output: 'o.mp4', format: VideoFormat.mp4, platform: MediaPlatform.android, height: 720, sourceWidth: 1920, sourceHeight: 1080, fps: 30));
-    expect(android, containsAllInOrder(['-c:v', 'h264_mediacodec', '-b:v']));
+    expect(android, containsAllInOrder(['-c:v', 'mpeg4', '-q:v', '2', '-c:a', 'aac', '-b:a', '256k']));
     expect(android, containsAllInOrder(['-vf', 'scale=-2:720,format=yuv420p']));
     expect(android, contains('+faststart'));
     final mac = videoArgs(VideoJob(input: 'i', output: 'o.mov', format: VideoFormat.mov, platform: MediaPlatform.macos, speed: 2, mute: true));
