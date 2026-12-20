@@ -1,0 +1,163 @@
+name: Build Native Apps (Android + Mac)
+
+# Builds the native Omni Suite apps from native-app/ (Flutter, no web view):
+#   - Android: release APK for 64-bit phones, tested on an emulator with the network off
+#   - Mac: universal release app (Apple silicon and Intel) as a DMG, tested in the app sandbox without network access
+# Downloads are attached to each run as artifacts.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, native-rewrite]
+    paths:
+      - 'native-app/**'
+      - '.github/workflows/native-apps.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-apps-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: native-app
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Analyze and run unit tests
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Build release APK
+        run: flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm
+
+      - name: Upload Android app (64-bit phones)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Omni-Suite-native-android
+          path: native-app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Upload Android app (older 32-bit phones)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Omni-Suite-native-android-32bit
+          path: native-app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Test on an Android emulator with the network off
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          cores: 4
+          ram-size: 6144M
+          heap-size: 1024M
+          disable-animations: true
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -no-snapshot
+          working-directory: native-app
+          script: ./ci/android-device-test.sh
+
+      - name: Upload Android test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-android-test
+          path: native-app/build/device-test/
+          if-no-files-found: ignore
+
+  mac:
+    name: Mac app
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: native-app
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Build release app (Apple silicon and Intel)
+        run: flutter build macos --release
+
+      - name: Package DMG
+        run: |
+          APP="build/macos/Build/Products/Release/Omni Suite.app"
+          lipo -info "$APP/Contents/MacOS/Omni Suite"
+          mkdir -p build/dmg-root build/dist
+          cp -R "$APP" build/dmg-root/
+          ln -s /Applications build/dmg-root/Applications
+          hdiutil create -volname "Omni Suite" -srcfolder build/dmg-root -ov -format UDBZ build/dist/Omni-Suite-native-mac.dmg
+          ls -la build/dist
+
+      - name: Upload Mac app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Omni-Suite-native-mac
+          path: native-app/build/dist/Omni-Suite-native-mac.dmg
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Test on the Mac (app sandbox, no network access)
+        run: |
+          mkdir -p build/device-test
+          flutter drive --profile --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d macos 2>&1 | tee build/device-test/mac-log.txt
+          status=${PIPESTATUS[0]}
+          cp build/integration_response_data.json build/device-test/mac-results.json 2>/dev/null || true
+          cat build/device-test/mac-results.json 2>/dev/null || true
+          exit $status
+
+      - name: Upload Mac test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-mac-test
+          path: native-app/build/device-test/
+          if-no-files-found: ignore
