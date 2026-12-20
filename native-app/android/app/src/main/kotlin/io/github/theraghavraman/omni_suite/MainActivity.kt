@@ -55,7 +55,7 @@ class MainActivity : FlutterActivity() {
                         try {
                             encode(args, channel, result)
                         } catch (e: Exception) {
-                            finish()
+                            clearJob()
                             result.error("video_failed", e.message ?: "The conversion could not start.", null)
                         }
                     }
@@ -63,7 +63,7 @@ class MainActivity : FlutterActivity() {
                 "cancelVideo" -> {
                     transformer?.cancel()
                     val waiting = pending
-                    finish()
+                    clearJob()
                     waiting?.error("video_failed", "Cancelled.", null)
                     result.success(null)
                 }
@@ -72,7 +72,7 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun finish() {
+    private fun clearJob() {
         transformer = null
         pending = null
     }
@@ -128,14 +128,14 @@ class MainActivity : FlutterActivity() {
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     val reply = pending ?: return
-                    finish()
+                    clearJob()
                     val name = exportResult.videoEncoderName ?: ""
                     reply.success(mapOf("hardware" to isHardwareEncoder(name), "encoder" to name))
                 }
 
                 override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
                     val reply = pending ?: return
-                    finish()
+                    clearJob()
                     File(output).delete()
                     reply.error("video_failed", exportException.message ?: "The conversion stopped.", exportException.errorCode.toString())
                 }
