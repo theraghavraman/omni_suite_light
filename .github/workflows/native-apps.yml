@@ -57,6 +57,11 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('native-app/android/**/*.gradle*', 'native-app/android/gradle/wrapper/gradle-wrapper.properties', 'native-app/pubspec.lock') }}
           restore-keys: gradle-${{ runner.os }}-
 
+      - name: Use Google's Maven Central mirror in Gradle
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp ci/maven-mirror.gradle ~/.gradle/init.d/maven-mirror.gradle
+
       - name: Get packages
         run: flutter pub get
 

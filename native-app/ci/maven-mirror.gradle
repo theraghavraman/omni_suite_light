@@ -1,0 +1,32 @@
+// Gradle init script for CI: fetch Maven Central files from Google's official
+// mirror, because Maven Central often answers GitHub's runners with
+// "429 Too Many Requests".
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+def useMirror = { RepositoryHandler repos ->
+    repos.withType(MavenArtifactRepository).configureEach { r ->
+        if (r.url.toString().startsWith('https://repo.maven.apache.org/maven2') || r.url.toString().startsWith('https://repo1.maven.org/maven2')) {
+            r.url = mirror
+        }
+    }
+}
+
+def mirrorFirst = { RepositoryHandler repos ->
+    def m = repos.maven { name = 'GoogleMavenCentralMirror'; url = mirror }
+    repos.remove(m)
+    repos.addFirst(m)
+}
+
+beforeSettings { settings ->
+    mirrorFirst(settings.pluginManagement.repositories)
+    useMirror(settings.pluginManagement.repositories)
+}
+
+settingsEvaluated { settings ->
+    useMirror(settings.dependencyResolutionManagement.repositories)
+}
+
+allprojects { project ->
+    useMirror(project.buildscript.repositories)
+    useMirror(project.repositories)
+}
