@@ -8,7 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 /// A file the person picked. Bytes are read only when a tool needs them.
 class InputFile {
-  InputFile(this.name, this._read, this.size, {this.path});
+  InputFile(this.name, this._read, this.size, {this.path, this.stream});
 
   final String name;
   final Future<Uint8List> Function() _read;
@@ -32,6 +32,27 @@ class InputFile {
   }
 
   Future<Uint8List> bytes() => _read();
+
+  /// Optional streaming reader, used to copy large files without holding them in memory.
+  final Stream<List<int>> Function()? stream;
+
+  /// A real file path for engines that read from disk (FFmpeg). When the
+  /// picker gave only a content address, the file is copied to a temporary folder.
+  Future<String> localPath() async {
+    if (path != null && await File(path!).exists()) return path!;
+    final base = await getTemporaryDirectory();
+    final dir = Directory(p.join(base.path, 'omni_in', DateTime.now().microsecondsSinceEpoch.toString()));
+    await dir.create(recursive: true);
+    final target = File(p.join(dir.path, name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_')));
+    if (stream != null) {
+      final sink = target.openWrite();
+      await sink.addStream(stream!());
+      await sink.close();
+    } else {
+      await target.writeAsBytes(await bytes(), flush: true);
+    }
+    return target.path;
+  }
 }
 
 /// Opens the system file picker. Android's picker does not know many
@@ -52,7 +73,7 @@ Future<List<InputFile>> pickInputs({List<String>? extensions, bool multiple = tr
     );
     picked = one == null ? const [] : [one];
   }
-  final files = picked.map((f) => InputFile(f.name, () => f.xFile.readAsBytes(), f.lengthSync(), path: f.path)).toList();
+  final files = picked.map((f) => InputFile(f.name, () => f.xFile.readAsBytes(), f.lengthSync(), path: f.path, stream: () => f.readAsByteStream())).toList();
   if (extensions == null) return files;
   final allowed = extensions.map((e) => e.toLowerCase()).toSet();
   final ok = files.where((f) => allowed.contains(f.ext) || allowed.contains(f.ext.split('.').last)).toList();
@@ -89,6 +110,26 @@ class OutputSession {
     final dir = Directory(p.join(base.path, 'omni_out', DateTime.now().microsecondsSinceEpoch.toString()));
     await dir.create(recursive: true);
     return OutputSession._(dir);
+  }
+
+  /// A free file path in the output folder, for engines that write files themselves.
+  Future<File> reserve(String name) async {
+    final safe = name.replaceAll(RegExp(r'[\\:*?"<>|/]'), '_');
+    var target = File(p.join(dir.path, safe));
+    var n = 2;
+    while (await target.exists()) {
+      final ext = p.extension(safe);
+      target = File(p.join(dir.path, '${p.basenameWithoutExtension(safe)} ($n)$ext'));
+      n++;
+    }
+    return target;
+  }
+
+  /// Registers a file an engine wrote into a [reserve]d path.
+  Future<OutputFile> adopt(File file) async {
+    final out = OutputFile(p.relative(file.path, from: dir.path), file, await file.length());
+    files.add(out);
+    return out;
   }
 
   Future<OutputFile> add(String name, List<int> bytes) async {

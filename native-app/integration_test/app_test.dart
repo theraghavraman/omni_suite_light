@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -10,10 +11,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:omni_suite/core/imaging.dart';
+import 'package:omni_suite/core/io.dart';
+import 'package:omni_suite/core/media.dart';
 import 'package:omni_suite/engine/archive_engine.dart';
 import 'package:omni_suite/engine/data_engine.dart';
+import 'package:omni_suite/engine/doc_model.dart';
+import 'package:omni_suite/engine/media_args.dart';
 import 'package:omni_suite/main.dart';
 import 'package:omni_suite/tools/ocr_tool.dart';
+import 'package:omni_suite/tools/office_tools.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -169,6 +175,87 @@ void main() {
     final out = await timed('unzip_50_files_ms', () => Isolate.run(() => extractArchive(ExtractRequest('a.zip', zip))));
     expect(out.length, 50);
     results['archive'] = 'ok';
+  });
+
+  testWidgets('Office and ebook engines: Markdown, Word, PDF, EPUB', (tester) async {
+    const md = '# Field Report\n\nPlain text with **bold** words.\n\n- one\n- two\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n## Hindi\n\nनमस्ते दुनिया\n';
+    InputFile mem(String name, List<int> bytes) => InputFile(name, () async => Uint8List.fromList(bytes), bytes.length);
+    final doc = await loadDocument(mem('report.md', utf8.encode(md)));
+    expect(doc.title, 'Field Report');
+    final pdf = await timed('markdown_to_pdf_ms', () => writeDocument(doc, DocOutput.pdf));
+    expect(String.fromCharCodes(pdf.sublist(0, 5)), '%PDF-');
+    final docx = await timed('markdown_to_docx_ms', () => writeDocument(doc, DocOutput.docx));
+    final fromDocx = await loadDocument(mem('report.docx', docx));
+    expect(fromDocx.blocks.whereType<TableBlock>().length, 1);
+    final epub = await timed('docx_to_epub_ms', () => writeDocument(fromDocx, DocOutput.epub));
+    final fromEpub = await loadDocument(mem('report.epub', epub));
+    expect(fromEpub.blocks.whereType<Heading>().map((h) => runsText(h.runs)), containsAll(['Field Report', 'Hindi']));
+    final fromPdf = await timed('pdf_to_doc_ms', () => loadDocument(mem('report.pdf', pdf)));
+    expect(fromPdf.blocks.map(blockText).join(' '), contains('bold words'));
+    results['office'] = 'ok';
+  });
+
+  testWidgets('audio engine converts, cuts and speeds up', (tester) async {
+    final dir = await getTemporaryDirectory();
+    await dir.create(recursive: true);
+    // 3 seconds of a 440 Hz tone, 44.1 kHz mono 16-bit WAV.
+    const rate = 44100, secs = 3;
+    final pcm = ByteData(rate * secs * 2);
+    for (var i = 0; i < rate * secs; i++) {
+      pcm.setInt16(i * 2, (math.sin(2 * math.pi * 440 * i / rate) * 12000).round(), Endian.little);
+    }
+    final header = ByteData(44)
+      ..setUint32(0, 0x52494646)
+      ..setUint32(4, 36 + pcm.lengthInBytes, Endian.little)
+      ..setUint32(8, 0x57415645)
+      ..setUint32(12, 0x666d7420)
+      ..setUint32(16, 16, Endian.little)
+      ..setUint16(20, 1, Endian.little)
+      ..setUint16(22, 1, Endian.little)
+      ..setUint32(24, rate, Endian.little)
+      ..setUint32(28, rate * 2, Endian.little)
+      ..setUint16(32, 2, Endian.little)
+      ..setUint16(34, 16, Endian.little)
+      ..setUint32(36, 0x64617461)
+      ..setUint32(40, pcm.lengthInBytes, Endian.little);
+    final wav = File(p.join(dir.path, 'tone.wav'));
+    await wav.writeAsBytes([...header.buffer.asUint8List(), ...pcm.buffer.asUint8List()], flush: true);
+    final made = <String>[];
+    for (final f in AudioFormat.values) {
+      final out = p.join(dir.path, 'tone_out.${f.ext}');
+      await timed('audio_to_${f.ext}_ms', () => runFfmpeg(audioArgs(AudioJob(input: wav.path, output: out, format: f, bitrateK: 128, start: 0.5, end: 2.5, speed: 1.25)), duration: 1.6));
+      final info = await probeMedia(out);
+      expect(info.hasAudio, isTrue, reason: f.ext);
+      expect(info.duration!, closeTo(1.6, 0.25), reason: f.ext);
+      made.add(f.ext);
+    }
+    results['audio'] = made.join(',');
+  });
+
+  testWidgets('video engine uses the hardware H.264 encoder and makes GIFs', (tester) async {
+    final dir = await getTemporaryDirectory();
+    await dir.create(recursive: true);
+    final src = p.join(dir.path, 'clip.mkv');
+    await runFfmpeg(['-y', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=44100', '-t', '3', '-c:v', 'mpeg4', '-q:v', '4', '-c:a', 'aac', src]);
+    final info = await probeMedia(src);
+    expect(info.width, 640);
+    final mp4 = p.join(dir.path, 'clip_out.mp4');
+    final job = VideoJob(input: src, output: mp4, format: VideoFormat.mp4, platform: currentMediaPlatform, height: 240, sourceWidth: 640, sourceHeight: 360, fps: 30, end: 2);
+    var encoder = 'hardware';
+    try {
+      await timed('video_h264_hw_ms', () => runFfmpeg(videoArgs(job), duration: 2));
+    } on MediaException catch (e) {
+      encoder = 'software (${e.reason})';
+      final soft = VideoJob(input: src, output: mp4, format: VideoFormat.mp4, platform: currentMediaPlatform, height: 240, sourceWidth: 640, sourceHeight: 360, fps: 30, end: 2, softwareFallback: true);
+      await timed('video_mpeg4_sw_ms', () => runFfmpeg(videoArgs(soft), duration: 2));
+    }
+    final out = await probeMedia(mp4);
+    expect(out.height, 240);
+    expect(out.hasAudio, isTrue);
+    final gif = p.join(dir.path, 'clip.gif');
+    await timed('video_to_gif_ms', () => runFfmpeg(videoArgs(VideoJob(input: src, output: gif, format: VideoFormat.gif, platform: currentMediaPlatform, gifWidth: 320, gifFps: 10)), duration: 3));
+    expect(File(gif).lengthSync(), greaterThan(1000));
+    results['video'] = 'encoder: $encoder, codec: ${out.videoCodec}';
   });
 
   tearDownAll(() {

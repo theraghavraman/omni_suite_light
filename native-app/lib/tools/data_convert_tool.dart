@@ -1,6 +1,6 @@
-import 'dart:isolate';
-
 import 'package:material_ui/material_ui.dart';
+
+import '../core/background.dart';
 
 import '../core/io.dart';
 import '../core/widgets.dart';
@@ -45,7 +45,7 @@ class _DataConvertToolState extends State<DataConvertTool> with ToolRunner {
             tableName: f.stem.replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_'),
           );
           // Parsing big files runs on another CPU core, so the screen stays smooth.
-          final result = await Isolate.run(() => convertData(req));
+          final result = await inBackground(convertData, req);
           await out.add('${f.stem}.$target', result.bytes);
           if (i == 0) {
             columns = result.columns;

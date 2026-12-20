@@ -47,6 +47,8 @@ dependencies:
   yaml: ^3.1.4
   path: ^1.9.1
   xml: ^7.2.0
+  ffmpeg_kit_flutter_new_audio: ^4.0.0
+  html: ^0.15.8
 
 dev_dependencies:
   flutter_test:
@@ -71,6 +73,9 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  assets:
+    - assets/pdf_fonts/
+    - assets/fonts/FiraCode_400Regular.ttf
 
   fonts:
     - family: Figtree

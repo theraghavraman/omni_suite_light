@@ -1,6 +1,6 @@
-import 'dart:isolate';
-
 import 'package:material_ui/material_ui.dart';
+
+import '../core/background.dart';
 
 import '../core/io.dart';
 import '../core/widgets.dart';
@@ -57,7 +57,7 @@ class _CompressToolState extends State<CompressTool> with ToolRunner {
         }
         setProgress('Compressing ${items.length} files');
         final req = CompressRequest(items, format, level);
-        final bytes = await Isolate.run(() => compressFiles(req));
+        final bytes = await inBackground(compressFiles, req);
         final base = name.text.trim().isEmpty ? 'archive' : name.text.trim();
         await out.add('$base.$format', bytes);
       });
@@ -97,7 +97,7 @@ class _ExtractToolState extends State<ExtractTool> with ToolRunner {
         for (final f in files) {
           setProgress('Extracting ${f.name}');
           final req = ExtractRequest(f.name, await f.bytes());
-          final entries = await Isolate.run(() => extractArchive(req));
+          final entries = await inBackground(extractArchive, req);
           final prefix = files.length > 1 ? '${f.stem}/' : '';
           for (final e in entries) {
             await out.add('$prefix${e.name}', e.bytes);

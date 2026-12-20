@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'tools/archive_tools.dart';
 import 'tools/data_convert_tool.dart';
 import 'tools/image_tools.dart';
+import 'tools/media_tools.dart';
 import 'tools/ocr_tool.dart';
+import 'tools/office_tools.dart';
 import 'tools/pdf_tools.dart';
 
 class ToolEntry {
@@ -38,6 +40,57 @@ final studios = <Studio>[
     ToolEntry('pdf-text', 'PDF to Text', 'Copy out the text of a PDF', Icons.notes_rounded, (_) => const PdfToTextTool()),
     ToolEntry('images-pdf', 'Images to PDF', 'One image per page, A4, Letter or fitted', Icons.post_add_rounded, (_) => const ImagesToPdfTool()),
   ]),
+  Studio('office', 'Office Studio', 'Word, slides and sheets', Icons.description_rounded, const Color(0xFF0891B2), const Color(0xFF2563EB), [
+    ToolEntry('doc-convert', 'Document Converter', 'Word, PDF, EPUB, Markdown, HTML, text', Icons.sync_alt_rounded, (_) => const DocumentConvertTool()),
+    ToolEntry('word-pdf', 'Word to PDF', 'DOCX to a print-ready PDF', Icons.picture_as_pdf_outlined, (_) => const DocumentConvertTool(
+          title: 'Word to PDF',
+          description: 'Turn Word documents into PDF. Headings, lists, tables and pictures are kept.',
+          inputs: ['docx'],
+          hint: 'Word DOCX files',
+          initialOutput: DocOutput.pdf,
+        )),
+    ToolEntry('pdf-word', 'PDF to Word', 'Editable DOCX from a PDF\'s text', Icons.edit_document, (_) => const DocumentConvertTool(
+          title: 'PDF to Word',
+          description: 'Make an editable Word file from the text of a PDF. Paragraphs are rebuilt from the lines on each page; scanned PDFs need Image to Text first.',
+          inputs: ['pdf'],
+          hint: 'PDF files with real text',
+          initialOutput: DocOutput.docx,
+        )),
+    ToolEntry('md-docs', 'Markdown to Word & PDF', 'Headings, lists, tables and code', Icons.text_snippet_rounded, (_) => const DocumentConvertTool(
+          title: 'Markdown to Word & PDF',
+          description: 'Write in Markdown or plain text and get a formatted Word file, PDF or web page.',
+          inputs: ['md', 'markdown', 'txt', 'text'],
+          hint: 'Markdown or TXT files',
+          initialOutput: DocOutput.docx,
+        )),
+    ToolEntry('slides', 'Slides to PDF & Outline', 'PPTX to PDF, outline or notes', Icons.slideshow_rounded, (_) => const SlidesTool()),
+    ToolEntry('sheet-pdf', 'Spreadsheet to PDF', 'Excel, CSV and JSON tables', Icons.grid_on_rounded, (_) => const SpreadsheetPdfTool()),
+    ToolEntry('replace', 'Find & Replace in Office Files', 'DOCX, PPTX and XLSX', Icons.find_replace_rounded, (_) => const FindReplaceTool()),
+  ]),
+  Studio('ebook', 'Ebook Studio', 'Read and make EPUB books', Icons.menu_book_rounded, const Color(0xFFDB2777), const Color(0xFF7C3AED), [
+    ToolEntry('epub-pdf', 'EPUB to PDF', 'Chapters, pictures and tables kept', Icons.picture_as_pdf_rounded, (_) => const DocumentConvertTool(
+          title: 'EPUB to PDF',
+          description: 'Turn an EPUB book into a PDF you can print or read anywhere. You can also choose Word, Markdown or text.',
+          inputs: ['epub'],
+          hint: 'EPUB books',
+          initialOutput: DocOutput.pdf,
+        )),
+    ToolEntry('make-epub', 'Create EPUB', 'From PDF, Word, Markdown or text', Icons.auto_stories_rounded, (_) => const DocumentConvertTool(
+          title: 'Create EPUB',
+          description: 'Make an EPUB 3 book with a clickable table of contents. Chapters start at each main heading.',
+          inputs: ['pdf', 'docx', 'md', 'markdown', 'txt', 'html', 'htm'],
+          hint: 'PDF, DOCX, Markdown, TXT or HTML',
+          initialOutput: DocOutput.epub,
+        )),
+  ]),
+  Studio('audio', 'Audio Studio', 'Convert, cut and speed up', Icons.graphic_eq_rounded, const Color(0xFFC026D3), const Color(0xFFF43F5E), [
+    ToolEntry('audio', 'Audio Converter', 'MP3, M4A, WAV, FLAC, Opus, OGG', Icons.audiotrack_rounded, (_) => const AudioConvertTool()),
+    ToolEntry('extract-audio', 'Extract Audio from Video', 'Save a video\'s sound', Icons.music_video_rounded, (_) => const AudioConvertTool(extractFromVideo: true)),
+  ]),
+  Studio('video', 'Video Studio', 'On the device\'s video chip', Icons.movie_rounded, const Color(0xFFDC2626), const Color(0xFFEA580C), [
+    ToolEntry('video', 'Video Converter', 'MP4, MOV, MKV; shrink, cut, speed', Icons.video_settings_rounded, (_) => const VideoConvertTool()),
+    ToolEntry('gif', 'Video to GIF', 'Animated GIF with a matched palette', Icons.gif_box_rounded, (_) => const VideoConvertTool(gif: true)),
+  ]),
   Studio('image', 'Image Studio', 'Convert and resize', Icons.image_rounded, const Color(0xFF8B5CF6), const Color(0xFFEC4899), [
     ToolEntry('img-convert', 'Batch Image Converter', 'JPG, PNG, WebP, HEIC, BMP, TIFF, GIF', Icons.auto_awesome_motion_rounded, (_) => const ImageConvertTool()),
     ToolEntry('img-resize', 'Image Resize', 'By percent, width, height or box', Icons.photo_size_select_large_rounded, (_) => const ImageResizeTool()),
@@ -53,10 +106,6 @@ final studios = <Studio>[
 
 /// Studios of the web app that are still being rebuilt natively.
 const upcomingStudios = [
-  'Office & Word documents',
-  'Ebooks (EPUB)',
-  'Audio tools',
-  'Video tools',
   'Photo editor',
   'Translation & language',
   'Private RAG & local AI',

@@ -28,6 +28,13 @@ android {
         versionName = flutter.versionName
     }
 
+    packaging {
+        // FFmpeg and PDFium both ship the C++ runtime; keep one copy.
+        jniLibs {
+            pickFirsts += "**/libc++_shared.so"
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

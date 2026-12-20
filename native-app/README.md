@@ -10,7 +10,9 @@ on Metal or Vulkan), and heavy work goes to native engines:
 | JPG, WebP, HEIC encoding | Android Bitmap / HeifWriter, macOS ImageIO |
 | Image decoding and scaling | Flutter engine (Skia / Impeller) |
 | Text recognition | Google ML Kit on Android, Apple Vision on Mac |
-| Data conversion, archives | Dart on a background CPU core |
+| Data conversion, archives, Word, EPUB | Dart on a background CPU core |
+| Video encoding (H.264) | Android MediaCodec, macOS VideoToolbox (the video chip) |
+| Audio and video decoding, MP3, Opus, FLAC | FFmpeg 9.1 (LGPL build) |
 
 Everything runs offline. The Mac app runs in the app sandbox with no network
 permission.
@@ -24,7 +26,25 @@ permission.
 - Text recognition: Image to Text (Latin and Devanagari scripts)
 - Archives: Compress (ZIP, TAR, TAR.GZ), Extract (ZIP, TAR, GZ, BZ2, XZ)
 
+## Stage 2 tools
+
+- Office: Document Converter (Word, PDF, EPUB, Markdown, HTML, text), Word to
+  PDF, PDF to Word, Markdown to Word & PDF, Slides to PDF & Outline (PPTX),
+  Spreadsheet to PDF, Find & Replace in Office Files (DOCX, PPTX, XLSX)
+- Ebooks: EPUB to PDF, Create EPUB (EPUB 3 with a table of contents)
+- Audio: Audio Converter (MP3, M4A, WAV, FLAC, Opus, OGG; cut, speed, volume,
+  mono), Extract Audio from Video
+- Video: Video Converter (MP4, MOV, MKV; size, quality, cut, speed, mute),
+  Video to GIF
+
 The remaining studios of the web app are being rebuilt in later stages.
+
+## Licences
+
+The app is MIT licensed. It uses FFmpeg through FFmpegKit
+(`ffmpeg_kit_flutter_new_audio`), which is licensed under the LGPL 3.0 and is
+linked as separate shared libraries. PDF fonts are Noto Sans and Noto Sans
+Devanagari (SIL Open Font License 1.1).
 
 ## Downloads
 
