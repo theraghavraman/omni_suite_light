@@ -354,6 +354,9 @@ void main() {
       'wifi': (qrPayload(QrContent.wifi, {'ssid': 'Omni Home', 'password': 'p@ss;word'}), const QrStyle()),
       'url': (qrPayload(QrContent.url, {'url': 'example.com/omni?x=1'}), const QrStyle(dots: DotStyle.dots, gradient: true)),
       'contact': (qrPayload(QrContent.contact, {'name': 'Asha Verma', 'phone': '+91 98765 43210', 'email': 'asha@example.com'}), const QrStyle(dots: DotStyle.classy, corners: CornerStyle.square)),
+      // Recorded only: which rounded corner styles each scanner reads.
+      'corners_rounded': ('https://example.com/r', const QrStyle(corners: CornerStyle.rounded)),
+      'corners_extra': ('https://example.com/e', const QrStyle(corners: CornerStyle.extraRounded, cornerDots: CornerStyle.dot)),
     };
     final read = <String>[];
     for (final e in cases.entries) {
@@ -363,9 +366,9 @@ void main() {
       await file.writeAsBytes(png);
       final codes = await timed('qr_${e.key}_scan_ms', () => scanCodes(file.path));
       final values = codes.map((c) => c.value.replaceAll('\r\n', '\n')).toList();
-      // Plain squares must always read; styled codes are recorded on Android, where
-      // ML Kit is stricter about rounded corner squares than phone camera apps.
-      if (e.key == 'square' || Platform.isMacOS) expect(values, contains(data), reason: e.key);
+      // Every default and dot style must read; rounded corner squares are only recorded,
+      // because Android's ML Kit cannot read them.
+      if (!e.key.startsWith('corners_')) expect(values, contains(data), reason: e.key);
       read.add('${e.key}:${values.contains(data) ? codes.first.format : 'not read'}');
     }
     results['qr'] = read.join(',');

@@ -29,7 +29,7 @@ class _QrMakerToolState extends State<QrMakerTool> with ToolRunner {
   WifiSecurity security = WifiSecurity.wpa;
   QrLevel level = QrLevel.high;
   DotStyle dots = DotStyle.rounded;
-  CornerStyle corners = CornerStyle.extraRounded, cornerDots = CornerStyle.dot;
+  CornerStyle corners = CornerStyle.square, cornerDots = CornerStyle.square;
   int ink = _inks.first, ink2 = 0xFFD9571F, paper = _papers.first;
   bool gradient = false, transparent = false;
   int pngSize = 1024;
@@ -168,6 +168,11 @@ class _QrMakerToolState extends State<QrMakerTool> with ToolRunner {
           ChoiceRow<DotStyle>(label: 'Dots', options: {for (final s in DotStyle.values) s: s.label}, value: dots, onChanged: (v) => setState(() => dots = v)),
           ChoiceRow<CornerStyle>(label: 'Corner squares', options: {for (final s in CornerStyle.values) s: s.label}, value: corners, onChanged: (v) => setState(() => corners = v)),
           ChoiceRow<CornerStyle>(label: 'Corner dots', options: {for (final s in [CornerStyle.square, CornerStyle.rounded, CornerStyle.dot]) s: s.label}, value: cornerDots, onChanged: (v) => setState(() => cornerDots = v)),
+          if (corners != CornerStyle.square || cornerDots != CornerStyle.square)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 10),
+              child: MessageBanner.info('Rounded corner squares look softer, but some Android scanners cannot read them. Square corners read everywhere.'),
+            ),
           _Swatches(label: 'Colour', colors: _inks, value: ink, onChanged: (v) => setState(() => ink = v)),
           SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Gradient'), value: gradient, onChanged: (v) => setState(() => gradient = v)),
           if (gradient) _Swatches(label: 'Second colour', colors: _inks, value: ink2, onChanged: (v) => setState(() => ink2 = v)),

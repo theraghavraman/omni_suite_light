@@ -152,8 +152,9 @@ class QrShape {
 class QrStyle {
   const QrStyle({
     this.dots = DotStyle.rounded,
-    this.corners = CornerStyle.extraRounded,
-    this.cornerDots = CornerStyle.dot,
+    // Square corner squares read on every scanner; Android's ML Kit misses rounded ones.
+    this.corners = CornerStyle.square,
+    this.cornerDots = CornerStyle.square,
     this.foreground = 0xFF172B4D,
     this.foreground2 = 0xFFD9571F,
     this.background = 0xFFFFFFFF,
