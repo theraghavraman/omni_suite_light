@@ -11,7 +11,7 @@ on Metal or Vulkan), and heavy work goes to native engines:
 | Image decoding and scaling | Flutter engine (Skia / Impeller) |
 | Text recognition | Google ML Kit on Android, Apple Vision on Mac |
 | Data conversion, archives, Word, EPUB | Dart on a background CPU core |
-| Video encoding (H.264) | Android MediaCodec, macOS VideoToolbox (the video chip) |
+| Video encoding (H.264) | Android: MediaCodec through FFmpeg. macOS: AVFoundation with VideoToolbox (the media engine); FFmpeg first unpacks files macOS cannot open, such as MKV and WebM |
 | Audio and video decoding, MP3, Opus, FLAC | FFmpeg 9.1 (LGPL build) |
 
 Everything runs offline. The Mac app runs in the app sandbox with no network

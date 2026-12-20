@@ -17,13 +17,13 @@ void main() {
     expect(atempoChain(2), ['atempo=2']);
   });
 
-  test('video uses the hardware encoder for each platform', () {
+  test('video args: MediaCodec on Android, a near-lossless hand-off on the Mac', () {
     final android = videoArgs(VideoJob(input: 'i.mov', output: 'o.mp4', format: VideoFormat.mp4, platform: MediaPlatform.android, height: 720, sourceWidth: 1920, sourceHeight: 1080, fps: 30));
     expect(android, containsAllInOrder(['-c:v', 'h264_mediacodec', '-b:v']));
     expect(android, containsAllInOrder(['-vf', 'scale=-2:720,format=yuv420p']));
     expect(android, contains('+faststart'));
     final mac = videoArgs(VideoJob(input: 'i', output: 'o.mov', format: VideoFormat.mov, platform: MediaPlatform.macos, speed: 2, mute: true));
-    expect(mac, containsAllInOrder(['-c:v', 'h264_videotoolbox']));
+    expect(mac, containsAllInOrder(['-c:v', 'mpeg4', '-q:v', '2']));
     expect(mac, contains('-an'));
     expect(mac.join(' '), contains('setpts=PTS/2'));
     final soft = videoArgs(VideoJob(input: 'i', output: 'o.mkv', format: VideoFormat.mkv, platform: MediaPlatform.android, softwareFallback: true));

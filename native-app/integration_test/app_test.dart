@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:omni_suite/core/imaging.dart';
 import 'package:omni_suite/core/io.dart';
 import 'package:omni_suite/core/media.dart';
+import 'package:omni_suite/core/video_encode.dart';
 import 'package:omni_suite/engine/archive_engine.dart';
 import 'package:omni_suite/engine/data_engine.dart';
 import 'package:omni_suite/engine/doc_model.dart';
@@ -241,21 +242,32 @@ void main() {
     expect(info.width, 640);
     final mp4 = p.join(dir.path, 'clip_out.mp4');
     final job = VideoJob(input: src, output: mp4, format: VideoFormat.mp4, platform: currentMediaPlatform, height: 240, sourceWidth: 640, sourceHeight: 360, fps: 30, end: 2);
-    var encoder = 'hardware';
-    try {
-      await timed('video_h264_hw_ms', () => runFfmpeg(videoArgs(job), duration: 2));
-    } on MediaException catch (e) {
-      encoder = 'software (${e.reason})';
-      final soft = VideoJob(input: src, output: mp4, format: VideoFormat.mp4, platform: currentMediaPlatform, height: 240, sourceWidth: 640, sourceHeight: 360, fps: 30, end: 2, softwareFallback: true);
-      await timed('video_mpeg4_sw_ms', () => runFfmpeg(videoArgs(soft), duration: 2));
-    }
+    late VideoEncodeResult encoded;
+    await timed('video_mkv_to_h264_ms', () async => encoded = await encodeVideo(job, duration: 2));
     final out = await probeMedia(mp4);
     expect(out.height, 240);
     expect(out.hasAudio, isTrue);
+    expect(out.duration!, closeTo(2, 0.3));
+    var summary = 'mkv->mp4: ${encoded.encoder}, codec ${out.videoCodec}';
+    if (Platform.isMacOS) {
+      // A file macOS opens itself goes straight to AVFoundation: cut, speed and resize in one pass.
+      final mov = p.join(dir.path, 'clip_fast.mov');
+      final fast = VideoJob(input: mp4, output: mov, format: VideoFormat.mov, platform: MediaPlatform.macos, height: 120, sourceWidth: 426, sourceHeight: 240, fps: 30, start: 0.5, speed: 2);
+      late VideoEncodeResult direct;
+      await timed('video_mp4_to_mov_direct_ms', () async => direct = await encodeVideo(fast, duration: 0.75));
+      final movInfo = await probeMedia(mov);
+      expect(movInfo.height, 120);
+      expect(movInfo.videoCodec, 'h264');
+      expect(movInfo.duration!, closeTo(0.75, 0.25));
+      final mkv = p.join(dir.path, 'clip_out.mkv');
+      await encodeVideo(VideoJob(input: mp4, output: mkv, format: VideoFormat.mkv, platform: MediaPlatform.macos, sourceWidth: 426, sourceHeight: 240, fps: 30), duration: 2);
+      expect((await probeMedia(mkv)).videoCodec, 'h264');
+      summary += '; mp4->mov direct: ${direct.encoder}, codec ${movInfo.videoCodec}; mkv output ok';
+    }
     final gif = p.join(dir.path, 'clip.gif');
     await timed('video_to_gif_ms', () => runFfmpeg(videoArgs(VideoJob(input: src, output: gif, format: VideoFormat.gif, platform: currentMediaPlatform, gifWidth: 320, gifFps: 10)), duration: 3));
     expect(File(gif).lengthSync(), greaterThan(1000));
-    results['video'] = 'encoder: $encoder, codec: ${out.videoCodec}';
+    results['video'] = summary;
   });
 
   tearDownAll(() {

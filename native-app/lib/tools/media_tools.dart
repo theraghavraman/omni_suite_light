@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/io.dart';
 import '../core/media.dart';
+import '../core/video_encode.dart';
 import '../core/widgets.dart';
 import '../engine/media_args.dart';
 import '../theme.dart';
@@ -206,7 +207,7 @@ class _VideoConvertToolState extends State<VideoConvertTool> with ToolRunner {
           final info = infos[f.name] ?? await probeMedia(path);
           if (!info.hasVideo) throw FormatException('${f.name} has no video picture. Use the Audio Converter for sound files.');
           final total = ((e ?? info.duration ?? 0) - (s ?? 0)) / speed;
-          VideoJob job(String output, {bool software = false}) => VideoJob(
+          VideoJob job(String output) => VideoJob(
                 input: path,
                 output: output,
                 format: format,
@@ -222,18 +223,12 @@ class _VideoConvertToolState extends State<VideoConvertTool> with ToolRunner {
                 fps: info.fps,
                 gifFps: gifFps,
                 gifWidth: gifWidth,
-                softwareFallback: software,
               );
           final target = await out.reserve('${f.stem}${height == null || format == VideoFormat.gif ? '' : '_${height}p'}.${format.ext}');
           void progressText(double p) => setProgress('Converting ${f.name} (${i + 1} of ${files.length}): ${(p * 100).round()}%');
-          try {
-            await runFfmpeg(videoArgs(job(target.path)), duration: total, onProgress: progressText);
-          } on MediaException {
-            if (format == VideoFormat.gif) rethrow;
-            // Some devices refuse a size or format in the hardware encoder; fall back to the software one.
-            if (await target.exists()) await target.delete();
-            await runFfmpeg(videoArgs(job(target.path, software: true)), duration: total, onProgress: progressText);
-            notes.add('${f.name}: the video chip could not take this file, so the software encoder (MPEG-4) was used.');
+          final result = await encodeVideo(job(target.path), duration: total, onProgress: progressText);
+          if (format != VideoFormat.gif) {
+            notes.add('${f.name}: ${result.encoder}.');
           }
           await out.adopt(target);
         }
