@@ -10,6 +10,8 @@ on Metal or Vulkan), and heavy work goes to native engines:
 | JPG, WebP, HEIC encoding | Android Bitmap / HeifWriter, macOS ImageIO |
 | Image decoding and scaling | Flutter engine (Skia / Impeller) |
 | Text recognition | Google ML Kit on Android, Apple Vision on Mac |
+| Photo editing | A GPU fragment shader for light and colour, GPU blur and drawing |
+| QR and barcode reading | Google ML Kit (bundled model) on Android, Apple Vision on Mac |
 | Data conversion, archives, Word, EPUB | Dart on a background CPU core |
 | Video encoding (H.264) | The video chip, through the system's own engine: Media3 Transformer with MediaCodec on Android, AVFoundation with VideoToolbox on macOS. FFmpeg first unpacks files that engine cannot open |
 | Audio and video decoding, MP3, Opus, FLAC | FFmpeg 9.1 (LGPL build) |
@@ -36,6 +38,15 @@ permission.
   mono), Extract Audio from Video
 - Video: Video Converter (MP4, MOV, MKV; size, quality, cut, speed, mute),
   Video to GIF
+
+## Stage 3 tools
+
+- Photo: Photo Editor (crop with aspect ratios, straighten, rotate, flip;
+  14 light and colour adjustments; 11 filters; blur, pixelate or black out
+  faces and number plates; pen, highlighter, arrow and box; text; save as JPG,
+  PNG, WebP or HEIC without location data)
+- QR: QR Code Maker (links, Wi-Fi, contacts, email, phone, SMS, places; dot and
+  corner styles, colours, gradient, logo; PNG and SVG), QR & Barcode Scanner
 
 The remaining studios of the web app are being rebuilt in later stages.
 

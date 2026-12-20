@@ -49,6 +49,9 @@ dependencies:
   xml: ^7.2.0
   ffmpeg_kit_flutter_new_audio: ^4.0.0
   html: ^0.15.8
+  qr: ^3.0.2
+  google_mlkit_barcode_scanning: ^1.0.3
+  image_picker: ^1.2.4
 
 dev_dependencies:
   flutter_test:
@@ -73,6 +76,9 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  shaders:
+    - shaders/photo_adjust.frag
+
   assets:
     - assets/pdf_fonts/
     - assets/fonts/FiraCode_400Regular.ttf

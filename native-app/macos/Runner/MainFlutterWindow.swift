@@ -34,6 +34,20 @@ class MainFlutterWindow: NSWindow {
             }
           }
         }
+      case "barcodes":
+        guard let args = call.arguments as? [String: Any], let path = args["path"] as? String else {
+          result(FlutterError(code: "bad_args", message: "No image path was given.", details: nil))
+          return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+          let outcome = MainFlutterWindow.detectBarcodes(path: path)
+          DispatchQueue.main.async {
+            switch outcome {
+            case .success(let codes): result(codes)
+            case .failure(let error): result(FlutterError(code: "scan_failed", message: error.localizedDescription, details: nil))
+            }
+          }
+        }
       case "videoReadable":
         guard let args = call.arguments as? [String: Any], let path = args["path"] as? String else {
           result(false)
@@ -75,6 +89,27 @@ class MainFlutterWindow: NSWindow {
     }
 
     super.awakeFromNib()
+  }
+
+  /// QR codes and barcodes in an image, found with Apple's Vision framework.
+  static func detectBarcodes(path: String) -> Result<[[String: String]], Error> {
+    let request = VNDetectBarcodesRequest()
+    let handler = VNImageRequestHandler(url: URL(fileURLWithPath: path), options: [:])
+    do {
+      try handler.perform([request])
+    } catch {
+      return .failure(error)
+    }
+    var seen = Set<String>()
+    var codes: [[String: String]] = []
+    for observation in request.results ?? [] {
+      guard let value = observation.payloadStringValue, !value.isEmpty else { continue }
+      let format = observation.symbology.rawValue
+      if seen.insert(format + "|" + value).inserted {
+        codes.append(["value": value, "format": format])
+      }
+    }
+    return .success(codes)
   }
 
   static func recognizeText(path: String, languages: [String]) -> Result<String, Error> {

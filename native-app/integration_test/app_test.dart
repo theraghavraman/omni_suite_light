@@ -18,9 +18,12 @@ import 'package:omni_suite/engine/archive_engine.dart';
 import 'package:omni_suite/engine/data_engine.dart';
 import 'package:omni_suite/engine/doc_model.dart';
 import 'package:omni_suite/engine/media_args.dart';
+import 'package:omni_suite/engine/photo_engine.dart';
+import 'package:omni_suite/engine/qr_engine.dart';
 import 'package:omni_suite/main.dart';
 import 'package:omni_suite/tools/ocr_tool.dart';
 import 'package:omni_suite/tools/office_tools.dart';
+import 'package:omni_suite/tools/qr_tools.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -276,6 +279,92 @@ void main() {
     await timed('video_to_gif_ms', () => runFfmpeg(videoArgs(VideoJob(input: src, output: gif, format: VideoFormat.gif, platform: currentMediaPlatform, gifWidth: 320, gifFps: 10)), duration: 3));
     expect(File(gif).lengthSync(), greaterThan(1000));
     results['video'] = summary;
+  });
+
+  testWidgets('photo editor runs on the GPU: shader, filters, geometry, hiding, drawing', (tester) async {
+    await PhotoGpu.ensureReady();
+    ui.Image halves(int w, int h) {
+      final recorder = ui.PictureRecorder();
+      final c = ui.Canvas(recorder);
+      c.drawRect(ui.Rect.fromLTWH(0, 0, w.toDouble(), h / 2), ui.Paint()..color = const ui.Color(0xFFC82828));
+      c.drawRect(ui.Rect.fromLTWH(0, h / 2, w.toDouble(), h / 2), ui.Paint()..color = const ui.Color(0xFF2828C8));
+      final pic = recorder.endRecording();
+      final img = pic.toImageSync(w, h);
+      pic.dispose();
+      return img;
+    }
+
+    Future<List<int>> px(ui.Image img, int x, int y) async {
+      final d = await imagePixels(img);
+      final i = (y * img.width + x) * 4;
+      return [d[i], d[i + 1], d[i + 2]];
+    }
+
+    final src = halves(600, 400);
+    // The shader must keep the picture the right way up on this GPU backend.
+    final same = PhotoGpu.apply(src, PhotoAdjust(), force: true);
+    final top = await px(same, 300, 20), bottom = await px(same, 300, 380);
+    expect(top[0], greaterThan(150), reason: 'top should stay red: $top');
+    expect(bottom[2], greaterThan(150), reason: 'bottom should stay blue: $bottom');
+
+    final bw = PhotoGpu.apply(src, PhotoAdjust.fromFilter(photoFilters.firstWhere((f) => f.id == 'bw')));
+    final g = await px(bw, 300, 20);
+    expect((g[0] - g[1]).abs(), lessThan(3));
+    expect((g[1] - g[2]).abs(), lessThan(3));
+    final brighter = PhotoGpu.apply(src, PhotoAdjust(values: {'exposure': 60}));
+    expect((await px(brighter, 300, 20))[0], greaterThan(top[0]));
+    for (final f in photoFilters) {
+      final out = PhotoGpu.apply(src, PhotoAdjust.fromFilter(f), width: 300, height: 200);
+      expect(out.width, 300, reason: f.id);
+    }
+
+    final turned = PhotoGpu.rotate90(src, clockwise: true);
+    expect([turned.width, turned.height], [400, 600]);
+    expect((await px(turned, 380, 300))[0], greaterThan(150), reason: 'after a clockwise turn the red half is on the right');
+    final cropped = PhotoGpu.cropStraighten(src, const ui.Rect.fromLTWH(0.25, 0.25, 0.5, 0.5), 8);
+    expect([cropped.width, cropped.height], [300, 200]);
+    final hidden = PhotoGpu.redact(src, const ui.Rect.fromLTWH(100, 50, 200, 100), RedactMode.black);
+    expect(await px(hidden, 200, 100), [0, 0, 0]);
+    PhotoGpu.redact(src, const ui.Rect.fromLTWH(100, 50, 200, 100), RedactMode.pixelate);
+    PhotoGpu.redact(src, const ui.Rect.fromLTWH(100, 50, 200, 100), RedactMode.blur);
+    final marked = PhotoGpu.drawMarks(src, [
+      StrokeMark(DrawKind.arrow, const [ui.Offset(50, 50), ui.Offset(300, 200)], const ui.Color(0xFFFFCC00), 8),
+      TextMark('Omni', const ui.Offset(300, 300), size: 48, color: const ui.Color(0xFFFFFFFF)),
+    ]);
+    expect(marked.width, 600);
+
+    // A 12-megapixel photo with the Vintage filter, rendered and saved as JPEG.
+    final big = halves(4000, 3000);
+    final vintage = PhotoAdjust.fromFilter(photoFilters.firstWhere((f) => f.id == 'vintage'));
+    final rendered = await timed('photo_12mp_vintage_gpu_ms', () async {
+      final r = PhotoGpu.apply(big, vintage);
+      await imagePixels(r); // waits for the GPU to finish
+      return r;
+    });
+    final jpg = await timed('photo_12mp_save_jpg_ms', () => encodeImage(rendered, ImgFormat.jpeg, quality: 90));
+    expect(jpg.length, greaterThan(10000));
+    results['photo'] = 'ok (shader reads ${PhotoGpu.flipsY ? 'flipped' : 'upright'} render targets)';
+  });
+
+  testWidgets('QR codes made here are read back by the device scanner', (tester) async {
+    final dir = await getTemporaryDirectory();
+    await dir.create(recursive: true);
+    final cases = <String, (String, QrStyle)>{
+      'wifi': (qrPayload(QrContent.wifi, {'ssid': 'Omni Home', 'password': 'p@ss;word'}), const QrStyle()),
+      'url': (qrPayload(QrContent.url, {'url': 'example.com/omni?x=1'}), const QrStyle(dots: DotStyle.dots, gradient: true)),
+      'contact': (qrPayload(QrContent.contact, {'name': 'Asha Verma', 'phone': '+91 98765 43210', 'email': 'asha@example.com'}), const QrStyle(dots: DotStyle.classy, corners: CornerStyle.square)),
+    };
+    final read = <String>[];
+    for (final e in cases.entries) {
+      final (data, style) = e.value;
+      final png = await timed('qr_${e.key}_png_ms', () => renderQrPng(QrMatrix.encode(data, QrLevel.high), style, 800));
+      final file = File(p.join(dir.path, 'qr_${e.key}.png'));
+      await file.writeAsBytes(png);
+      final codes = await timed('qr_${e.key}_scan_ms', () => scanCodes(file.path));
+      expect(codes.map((c) => c.value.replaceAll('\r\n', '\n')), contains(data), reason: e.key);
+      read.add('${e.key}:${codes.first.format}');
+    }
+    results['qr'] = read.join(',');
   });
 
   tearDownAll(() {

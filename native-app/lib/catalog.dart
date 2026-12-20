@@ -7,6 +7,8 @@ import 'tools/media_tools.dart';
 import 'tools/ocr_tool.dart';
 import 'tools/office_tools.dart';
 import 'tools/pdf_tools.dart';
+import 'tools/photo_editor.dart';
+import 'tools/qr_tools.dart';
 
 class ToolEntry {
   const ToolEntry(this.id, this.name, this.blurb, this.icon, this.builder);
@@ -95,6 +97,13 @@ final studios = <Studio>[
     ToolEntry('img-convert', 'Batch Image Converter', 'JPG, PNG, WebP, HEIC, BMP, TIFF, GIF', Icons.auto_awesome_motion_rounded, (_) => const ImageConvertTool()),
     ToolEntry('img-resize', 'Image Resize', 'By percent, width, height or box', Icons.photo_size_select_large_rounded, (_) => const ImageResizeTool()),
   ]),
+  Studio('photo', 'Photo Studio', 'Edit on the graphics chip', Icons.photo_filter_rounded, const Color(0xFFDB2777), const Color(0xFFF59E0B), [
+    ToolEntry('photo-editor', 'Photo Editor', 'Crop, light, filters, hide faces, draw, text', Icons.auto_fix_high_rounded, (_) => const PhotoEditorTool()),
+  ]),
+  Studio('qr', 'QR Studio', 'Make and read codes', Icons.qr_code_2_rounded, const Color(0xFF0F766E), const Color(0xFF22C55E), [
+    ToolEntry('qr-make', 'QR Code Maker', 'Links, Wi-Fi, contacts; styled PNG and SVG', Icons.qr_code_rounded, (_) => const QrMakerTool()),
+    ToolEntry('qr-scan', 'QR & Barcode Scanner', 'Read codes in photos and screenshots', Icons.qr_code_scanner_rounded, (_) => const QrScanTool()),
+  ]),
   Studio('ocr', 'Text Recognition', 'Read text in images', Icons.document_scanner_rounded, const Color(0xFF059669), const Color(0xFF84CC16), [
     ToolEntry('ocr', 'Image to Text (OCR)', 'English, Hindi and more, on-device AI', Icons.text_fields_rounded, (_) => const OcrTool()),
   ]),
@@ -106,13 +115,11 @@ final studios = <Studio>[
 
 /// Studios of the web app that are still being rebuilt natively.
 const upcomingStudios = [
-  'Photo editor',
   'Translation & language',
   'Private RAG & local AI',
   'SQL tools & schema generator',
   'BI & visualization',
   'Diagram Forge',
-  'QR codes',
   'Code translation',
 ];
 
