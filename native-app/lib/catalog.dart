@@ -113,16 +113,6 @@ final studios = <Studio>[
   ]),
 ];
 
-/// Studios of the web app that are still being rebuilt natively.
-const upcomingStudios = [
-  'Translation & language',
-  'Private RAG & local AI',
-  'SQL tools & schema generator',
-  'BI & visualization',
-  'Diagram Forge',
-  'Code translation',
-];
-
 Iterable<(Studio, ToolEntry)> get allTools sync* {
   for (final s in studios) {
     for (final t in s.tools) {

@@ -74,10 +74,7 @@ class _HomePageState extends State<HomePage> {
                     );
                   }),
                 ),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                  sliver: SliverToBoxAdapter(child: _UpcomingCard()),
-                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 24)),
               ],
             ]),
           ),
@@ -149,24 +146,6 @@ class _ToolTile extends StatelessWidget {
       title: Text(tool.name, style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: Text(tool.blurb, maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: const Icon(Icons.chevron_right_rounded, color: OmniColors.muted),
-    );
-  }
-}
-
-class _UpcomingCard extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Being rebuilt next', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 4),
-          const Text('These studios from the web version are on their way to the native app.', style: TextStyle(color: OmniColors.muted)),
-          const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 8, children: [for (final s in upcomingStudios) Chip(label: Text(s))]),
-        ]),
-      ),
     );
   }
 }

@@ -48,7 +48,8 @@ permission.
 - QR: QR Code Maker (links, Wi-Fi, contacts, email, phone, SMS, places; dot and
   corner styles, colours, gradient, logo; PNG and SVG), QR & Barcode Scanner
 
-The remaining studios of the web app are being rebuilt in later stages.
+The other studios of the web app (translation, local AI, SQL, BI, diagrams and
+code translation) are only in the web version.
 
 ## Licences
 
