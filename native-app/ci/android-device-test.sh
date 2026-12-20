@@ -19,7 +19,10 @@ run_test() {
   return ${PIPESTATUS[0]}
 }
 
-run_test
+# The emulator's software GPU (ANGLE on SwiftShader) crashes the whole emulator
+# under Impeller's OpenGL ES path, so the emulator test draws with Skia.
+# Phones keep the default renderer on their real GPU.
+run_test --no-enable-impeller
 status=$?
 if [ $status -ne 0 ]; then
   echo "=== Crash details from the device log ==="
