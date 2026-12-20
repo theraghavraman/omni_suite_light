@@ -48,6 +48,15 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Cache Gradle downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('native-app/android/**/*.gradle*', 'native-app/android/gradle/wrapper/gradle-wrapper.properties', 'native-app/pubspec.lock') }}
+          restore-keys: gradle-${{ runner.os }}-
+
       - name: Get packages
         run: flutter pub get
 
@@ -57,7 +66,14 @@ jobs:
           flutter test
 
       - name: Build release APK
-        run: flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm
+        # Maven Central sometimes answers "too many requests"; try again after a pause.
+        run: |
+          for attempt in 1 2 3; do
+            flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm && exit 0
+            echo "Build attempt $attempt failed; retrying in 60 seconds"
+            sleep 60
+          done
+          exit 1
 
       - name: Upload Android app (64-bit phones)
         uses: actions/upload-artifact@v4
