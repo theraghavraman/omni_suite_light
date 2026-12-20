@@ -11,18 +11,10 @@ def useMirror = { RepositoryHandler repos ->
     }
 }
 
-def mirrorFirst = { RepositoryHandler repos ->
-    def m = repos.maven { name = 'GoogleMavenCentralMirror'; url = mirror }
-    repos.remove(m)
-    repos.addFirst(m)
-}
-
+// configureEach also catches repositories declared after this runs. Only the
+// address changes, so builds that rely on Gradle's default plugin portal keep it.
 beforeSettings { settings ->
-    mirrorFirst(settings.pluginManagement.repositories)
     useMirror(settings.pluginManagement.repositories)
-}
-
-settingsEvaluated { settings ->
     useMirror(settings.dependencyResolutionManagement.repositories)
 }
 
