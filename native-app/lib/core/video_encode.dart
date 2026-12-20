@@ -102,15 +102,30 @@ Future<VideoEncodeResult> encodeVideo(VideoJob job, {double? duration, void Func
   } else {
     try {
       await runFfmpeg(videoArgs(job), duration: duration, onProgress: onProgress);
-      return const VideoEncodeResult('H.264 on the phone\'s video chip (MediaCodec)');
-    } on MediaException {
+      if (await _hasPicture(job.output)) return const VideoEncodeResult('H.264 on the phone\'s video chip (MediaCodec)');
+      hardwareLog = lastFfmpegLog;
+    } on MediaException catch (e) {
       // Some phones refuse a size or format in the hardware encoder.
+      hardwareLog = e.log;
     }
   }
   final out = File(job.output);
   if (await out.exists()) await out.delete();
   await runFfmpeg(videoArgs(_copy(job, softwareFallback: true)), duration: duration, onProgress: onProgress);
   return const VideoEncodeResult('MPEG-4 software encoder', hardware: false);
+}
+
+/// FFmpeg's log from the last hardware attempt that did not give a usable file.
+String hardwareLog = '';
+
+/// A video chip can finish without writing any frames; check that the file has a picture.
+Future<bool> _hasPicture(String path) async {
+  try {
+    final info = await probeMedia(path);
+    return info.hasVideo && (info.height ?? 0) > 0 && (info.duration ?? 0) > 0;
+  } catch (_) {
+    return false;
+  }
 }
 
 Future<VideoEncodeResult> _encodeOnMac(VideoJob job, {double? duration, void Function(double fraction)? onProgress}) async {

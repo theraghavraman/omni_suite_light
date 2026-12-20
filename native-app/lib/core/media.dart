@@ -58,12 +58,16 @@ Future<MediaInfo> probeMedia(String path) async {
   );
 }
 
+/// The full FFmpeg log of the last run that succeeded, for checks and on-device tests.
+String lastFfmpegLog = '';
+
 /// Runs FFmpeg and reports progress as a fraction of [duration] seconds.
 Future<void> runFfmpeg(List<String> args, {double? duration, void Function(double fraction)? onProgress}) async {
   final done = Completer<void>();
   await FFmpegKit.executeWithArgumentsAsync(args, (session) async {
     final rc = await session.getReturnCode();
     if (ReturnCode.isSuccess(rc)) {
+      lastFfmpegLog = await session.getAllLogsAsString() ?? '';
       done.complete();
     } else if (ReturnCode.isCancel(rc)) {
       done.completeError(const FormatException('Cancelled.'));

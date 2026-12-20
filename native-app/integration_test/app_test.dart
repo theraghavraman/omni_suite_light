@@ -244,6 +244,13 @@ void main() {
     final job = VideoJob(input: src, output: mp4, format: VideoFormat.mp4, platform: currentMediaPlatform, height: 240, sourceWidth: 640, sourceHeight: 360, fps: 30, end: 2);
     late VideoEncodeResult encoded;
     await timed('video_mkv_to_h264_ms', () async => encoded = await encodeVideo(job, duration: 2));
+    if (!encoded.hardware && hardwareLog.isNotEmpty) {
+      // Show why the video chip was not used.
+      for (final line in hardwareLog.split('\n').where((l) => l.trim().isNotEmpty).toList().reversed.take(40).toList().reversed) {
+        // ignore: avoid_print
+        print('[hw-encoder] $line');
+      }
+    }
     final out = await probeMedia(mp4);
     expect(out.height, 240);
     expect(out.hasAudio, isTrue);
