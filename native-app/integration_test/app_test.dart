@@ -251,6 +251,28 @@ void main() {
         print('[hw-encoder] $line');
       }
     }
+    if (Platform.isAndroid) {
+      // Which settings make the phone's encoder give frames? Recorded for tuning; not a pass/fail check.
+      final variants = <String, List<String> Function(List<String>)>{
+        'nv12': (a) => [for (final x in a) x.replaceAll('format=yuv420p', 'format=nv12')],
+        'nv12_java': (a) => _beforeOutput([for (final x in a) x.replaceAll('format=yuv420p', 'format=nv12')], ['-ndk_codec', '0']),
+        'yuv420p_java': (a) => _beforeOutput(a, ['-ndk_codec', '0']),
+        'nv12_async': (a) => _beforeOutput([for (final x in a) x.replaceAll('format=yuv420p', 'format=nv12')], ['-ndk_async', '1']),
+      };
+      final tried = <String>[];
+      for (final v in variants.entries) {
+        final path = p.join(dir.path, 'try_${v.key}.mp4');
+        final args = v.value(videoArgs(VideoJob(input: src, output: path, format: VideoFormat.mp4, platform: MediaPlatform.android, height: 240, sourceWidth: 640, sourceHeight: 360, fps: 30, end: 2)));
+        try {
+          await runFfmpeg(args, duration: 2);
+          final frames = RegExp(r'frame=\s*(\d+)').allMatches(lastFfmpegLog).map((m) => m.group(1)).lastOrNull;
+          tried.add('${v.key}=$frames');
+        } on MediaException catch (e) {
+          tried.add('${v.key}=error(${e.reason})');
+        }
+      }
+      results['mediacodec_variants'] = tried.join(' ');
+    }
     final out = await probeMedia(mp4);
     expect(out.height, 240);
     expect(out.hasAudio, isTrue);
@@ -283,3 +305,5 @@ void main() {
     print('[omni-native-test] ${jsonEncode({'platform': Platform.operatingSystem, 'os': Platform.operatingSystemVersion, 'results': results, 'timings_ms': timings})}');
   });
 }
+
+List<String> _beforeOutput(List<String> args, List<String> extra) => [...args.sublist(0, args.length - 1), ...extra, args.last];
