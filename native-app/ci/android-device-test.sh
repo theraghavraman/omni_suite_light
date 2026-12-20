@@ -12,6 +12,7 @@ LOGCAT=$!
 
 run_test() {
   flutter drive --profile "$@" \
+    --use-application-binary build/app/outputs/flutter-apk/app-profile.apk \
     --driver=test_driver/integration_test.dart \
     --target=integration_test/app_test.dart \
     -d emulator-5554 2>&1 | tee -a build/device-test/android-log.txt
@@ -23,10 +24,8 @@ status=$?
 if [ $status -ne 0 ]; then
   echo "=== Crash details from the device log ==="
   grep -E "FATAL|AndroidRuntime|F DEBUG|F/DEBUG|Abort message|signal [0-9]+|backtrace|#0[0-9] pc|E/flutter|libflutter|impeller|Impeller|Vulkan|EGL" build/device-test/android-logcat.txt | tail -80
-  echo "=== Second try with the GPU renderer switched to the older Skia path, to narrow down the cause ==="
-  adb logcat -c || true
-  run_test --no-enable-impeller
-  echo "second try exit: $?"
+  echo "=== Memory on the emulator ==="
+  adb shell dumpsys meminfo | head -20 || true
 fi
 kill $LOGCAT 2>/dev/null || true
 cp build/integration_response_data.json build/device-test/android-results.json 2>/dev/null || true
