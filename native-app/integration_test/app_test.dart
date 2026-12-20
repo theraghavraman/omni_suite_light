@@ -154,6 +154,7 @@ void main() {
     final bytes = await encodeImage(img, ImgFormat.png);
     img.dispose();
     final dir = await getTemporaryDirectory();
+    await dir.create(recursive: true);
     final path = p.join(dir.path, 'ocr_test.png');
     await File(path).writeAsBytes(bytes, flush: true);
     final text = await timed('ocr_ms', () => recognizeText(path, OcrScript.latin));

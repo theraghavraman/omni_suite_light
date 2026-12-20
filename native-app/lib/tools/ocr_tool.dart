@@ -79,6 +79,7 @@ class _OcrToolState extends State<OcrTool> with ToolRunner {
 
   Future<void> _go() => run((out) async {
         final tmp = await getTemporaryDirectory();
+        await tmp.create(recursive: true);
         final all = StringBuffer();
         for (var i = 0; i < files.length; i++) {
           final f = files[i];
